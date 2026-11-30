@@ -1451,58 +1451,6 @@ void thread_handle_connection_fn(void *ud) {
           goto PMA_RESPONSE_AFTER_SENDING;
         }
 
-        // Check if timeout
-        if (data->args->flags.test(4)) {
-          // Init msql if not initilalized
-          if (!msql_conn_opt.has_value() || !msql_conn_opt->is_valid()) {
-            msql_conn_opt = PMA_MSQL::Connection::connect_msql(
-                (*data->msql_conf_opt)->addr, (*data->msql_conf_opt)->port,
-                (*data->msql_conf_opt)->user, (*data->msql_conf_opt)->pass,
-                (*data->msql_conf_opt)->db);
-            if (!msql_conn_opt.has_value() || !msql_conn_opt->ping_check()) {
-              PMA_EPrintln("ERROR: Thread failed to connect with MSQL server!");
-              status = "HTTP/1.0 500 Internal Server Error";
-              body =
-                  "<html><p>500 Internal Server Error</p><p>Problem with "
-                  "DB</p></html>";
-              goto PMA_RESPONSE_AFTER_SENDING;
-            }
-          }
-
-          const auto [err, is_timeout] = PMA_MSQL::has_timeout(
-              msql_conn_opt.value(), data->addr_port_info.client_addr,
-              data->args->timeout_time);
-          if (err != PMA_MSQL::Error::SUCCESS) {
-            PMA_EPrintln("ERROR: Failed to check timeout msql: {}",
-                         PMA_MSQL::error_to_str(err));
-            status = "HTTP/1.0 500 Internal Server Error";
-            body =
-                "<html><p>500 Internal Server Error</p><p>Problem with "
-                "DB</p></html>";
-            goto PMA_RESPONSE_AFTER_SENDING;
-          } else if (is_timeout) {
-            status = "HTTP/1.0 403 Forbidden";
-            body = "<html><p>403 Forbidden</p><p>Timed out</p></html>";
-            goto PMA_RESPONSE_AFTER_SENDING;
-          }
-        } else {
-          const auto [err, is_timeout] =
-              PMA_SQL::has_timeout(sqliteCtx, data->addr_port_info.client_addr);
-          if (err != PMA_SQL::ErrorT::SUCCESS) {
-            PMA_EPrintln("ERROR: Failed to check timeout sqlite: {}",
-                         PMA_SQL::error_t_to_string(err));
-            status = "HTTP/1.0 500 Internal Server Error";
-            body =
-                "<html><p>500 Internal Server Error</p><p>Problem with "
-                "DB</p></html>";
-            goto PMA_RESPONSE_AFTER_SENDING;
-          } else if (is_timeout) {
-            status = "HTTP/1.0 403 Forbidden";
-            body = "<html><p>403 Forbidden</p><p>Timed out</p></html>";
-            goto PMA_RESPONSE_AFTER_SENDING;
-          }
-        }
-
         if (req.url_or_err_msg == data->args->rest_api_url &&
             data->args->flags.test(12)) {
           const auto form_fields = PMA_HTTP::parse_form_fields(req.body);
@@ -1528,6 +1476,26 @@ void thread_handle_connection_fn(void *ud) {
                 body =
                     "<html><p>500 Internal Server Error</p><p>Problem with "
                     "DB</p></html>";
+                goto PMA_RESPONSE_AFTER_SENDING;
+              }
+            }
+
+            // Check if timed out.
+            {
+              const auto [err, is_timeout] = PMA_MSQL::has_timeout(
+                  msql_conn_opt.value(), data->addr_port_info.client_addr,
+                  data->args->timeout_time);
+              if (err != PMA_MSQL::Error::SUCCESS) {
+                PMA_EPrintln("ERROR: Failed to check timeout msql: {}",
+                             PMA_MSQL::error_to_str(err));
+                status = "HTTP/1.0 500 Internal Server Error";
+                body =
+                    "<html><p>500 Internal Server Error</p><p>Problem with "
+                    "DB</p></html>";
+                goto PMA_RESPONSE_AFTER_SENDING;
+              } else if (is_timeout) {
+                status = "HTTP/1.0 403 Forbidden";
+                body = "<html><p>403 Forbidden</p><p>Timed out</p></html>";
                 goto PMA_RESPONSE_AFTER_SENDING;
               }
             }
@@ -1573,6 +1541,25 @@ void thread_handle_connection_fn(void *ud) {
               }
             }
           } else {
+            // Check if timed out.
+            {
+              const auto [err, is_timeout] = PMA_SQL::has_timeout(
+                  sqliteCtx, data->addr_port_info.client_addr);
+              if (err != PMA_SQL::ErrorT::SUCCESS) {
+                PMA_EPrintln("ERROR: Failed to check timeout sqlite: {}",
+                             PMA_SQL::error_t_to_string(err));
+                status = "HTTP/1.0 500 Internal Server Error";
+                body =
+                    "<html><p>500 Internal Server Error</p><p>Problem with "
+                    "DB</p></html>";
+                goto PMA_RESPONSE_AFTER_SENDING;
+              } else if (is_timeout) {
+                status = "HTTP/1.0 403 Forbidden";
+                body = "<html><p>403 Forbidden</p><p>Timed out</p></html>";
+                goto PMA_RESPONSE_AFTER_SENDING;
+              }
+            }
+
             const auto [err, msg, port, url] =
                 PMA_SQL::verify_interactive_answer(
                     sqliteCtx, form_fields.find("answer")->second,
@@ -1649,6 +1636,26 @@ void thread_handle_connection_fn(void *ud) {
               ping_ok = true;
             }
             if (ping_ok) {
+              // Check if timed out.
+              {
+                const auto [err, is_timeout] = PMA_MSQL::has_timeout(
+                    msql_conn_opt.value(), data->addr_port_info.client_addr,
+                    data->args->timeout_time);
+                if (err != PMA_MSQL::Error::SUCCESS) {
+                  PMA_EPrintln("ERROR: Failed to check timeout msql: {}",
+                               PMA_MSQL::error_to_str(err));
+                  status = "HTTP/1.0 500 Internal Server Error";
+                  body =
+                      "<html><p>500 Internal Server Error</p><p>Problem with "
+                      "DB</p></html>";
+                  goto PMA_RESPONSE_AFTER_SENDING;
+                } else if (is_timeout) {
+                  status = "HTTP/1.0 403 Forbidden";
+                  body = "<html><p>403 Forbidden</p><p>Timed out</p></html>";
+                  goto PMA_RESPONSE_AFTER_SENDING;
+                }
+              }
+
               if (json_keyvals.find("type")->second == "factors" &&
                   json_keyvals.find("factors") != json_keyvals.end()) {
                 const auto [err, port] = PMA_MSQL::validate_factors_client(
@@ -1747,6 +1754,25 @@ void thread_handle_connection_fn(void *ud) {
               }
             }
           } else {
+            // Check if timed out.
+            {
+              const auto [err, is_timeout] = PMA_SQL::has_timeout(
+                  sqliteCtx, data->addr_port_info.client_addr);
+              if (err != PMA_SQL::ErrorT::SUCCESS) {
+                PMA_EPrintln("ERROR: Failed to check timeout sqlite: {}",
+                             PMA_SQL::error_t_to_string(err));
+                status = "HTTP/1.0 500 Internal Server Error";
+                body =
+                    "<html><p>500 Internal Server Error</p><p>Problem with "
+                    "DB</p></html>";
+                goto PMA_RESPONSE_AFTER_SENDING;
+              } else if (is_timeout) {
+                status = "HTTP/1.0 403 Forbidden";
+                body = "<html><p>403 Forbidden</p><p>Timed out</p></html>";
+                goto PMA_RESPONSE_AFTER_SENDING;
+              }
+            }
+
             if (json_keyvals.find("type")->second == "factors" &&
                 json_keyvals.find("factors") != json_keyvals.end()) {
               const auto [err, msg, port] = PMA_SQL::verify_factors_answer(
@@ -1853,6 +1879,26 @@ void thread_handle_connection_fn(void *ud) {
                 ping_ok = true;
               }
               if (ping_ok) {
+                // Check if timed out.
+                {
+                  const auto [err, is_timeout] = PMA_MSQL::has_timeout(
+                      msql_conn_opt.value(), data->addr_port_info.client_addr,
+                      data->args->timeout_time);
+                  if (err != PMA_MSQL::Error::SUCCESS) {
+                    PMA_EPrintln("ERROR: Failed to check timeout msql: {}",
+                                 PMA_MSQL::error_to_str(err));
+                    status = "HTTP/1.0 500 Internal Server Error";
+                    body =
+                        "<html><p>500 Internal Server Error</p><p>Problem with "
+                        "DB</p></html>";
+                    goto PMA_RESPONSE_AFTER_SENDING;
+                  } else if (is_timeout) {
+                    status = "HTTP/1.0 403 Forbidden";
+                    body = "<html><p>403 Forbidden</p><p>Timed out</p></html>";
+                    goto PMA_RESPONSE_AFTER_SENDING;
+                  }
+                }
+
                 const auto [itp_err, port] = PMA_MSQL::get_id_to_port_port(
                     msql_conn_opt.value(), id_iter->second,
                     ID_TO_PORT_TIMEOUT_MINS);
@@ -1914,6 +1960,25 @@ void thread_handle_connection_fn(void *ud) {
                 }
               }
             } else {
+              // Check if timed out.
+              {
+                const auto [err, is_timeout] = PMA_SQL::has_timeout(
+                    sqliteCtx, data->addr_port_info.client_addr);
+                if (err != PMA_SQL::ErrorT::SUCCESS) {
+                  PMA_EPrintln("ERROR: Failed to check timeout sqlite: {}",
+                               PMA_SQL::error_t_to_string(err));
+                  status = "HTTP/1.0 500 Internal Server Error";
+                  body =
+                      "<html><p>500 Internal Server Error</p><p>Problem with "
+                      "DB</p></html>";
+                  goto PMA_RESPONSE_AFTER_SENDING;
+                } else if (is_timeout) {
+                  status = "HTTP/1.0 403 Forbidden";
+                  body = "<html><p>403 Forbidden</p><p>Timed out</p></html>";
+                  goto PMA_RESPONSE_AFTER_SENDING;
+                }
+              }
+
               const auto [err, msg_or_chal, answ, id] =
                   PMA_SQL::generate_challenge(
                       sqliteCtx, data->args->factors,
@@ -1980,6 +2045,27 @@ void thread_handle_connection_fn(void *ud) {
           }
 
           if (ping_ok) {
+            // Check first if timed out.
+            {
+              const auto [err, is_timeout] = PMA_MSQL::has_timeout(
+                  msql_conn_opt.value(), data->addr_port_info.client_addr,
+                  data->args->timeout_time);
+              if (err != PMA_MSQL::Error::SUCCESS) {
+                PMA_EPrintln("ERROR: Failed to check timeout msql: {}",
+                             PMA_MSQL::error_to_str(err));
+                status = "HTTP/1.0 500 Internal Server Error";
+                body =
+                    "<html><p>500 Internal Server Error</p><p>Problem with "
+                    "DB</p></html>";
+                goto PMA_RESPONSE_AFTER_SENDING;
+              } else if (is_timeout) {
+                status = "HTTP/1.0 403 Forbidden";
+                body = "<html><p>403 Forbidden</p><p>Timed out</p></html>";
+                goto PMA_RESPONSE_AFTER_SENDING;
+              }
+            }
+
+            // Check db if already allowed.
             PMA_MSQL::Error is_allowed_e = PMA_MSQL::client_is_allowed(
                 msql_conn_opt.value(), data->addr_port_info.client_addr,
                 data->addr_port_info.local_port, data->args->allowed_timeout);
@@ -2126,6 +2212,26 @@ void thread_handle_connection_fn(void *ud) {
             goto PMA_RESPONSE_AFTER_SENDING;
           }
 
+          // Check first if timed out.
+          {
+            const auto [err, is_timeout] = PMA_SQL::has_timeout(
+                sqliteCtx, data->addr_port_info.client_addr);
+            if (err != PMA_SQL::ErrorT::SUCCESS) {
+              PMA_EPrintln("ERROR: Failed to check timeout sqlite: {}",
+                           PMA_SQL::error_t_to_string(err));
+              status = "HTTP/1.0 500 Internal Server Error";
+              body =
+                  "<html><p>500 Internal Server Error</p><p>Problem with "
+                  "DB</p></html>";
+              goto PMA_RESPONSE_AFTER_SENDING;
+            } else if (is_timeout) {
+              status = "HTTP/1.0 403 Forbidden";
+              body = "<html><p>403 Forbidden</p><p>Timed out</p></html>";
+              goto PMA_RESPONSE_AFTER_SENDING;
+            }
+          }
+
+          // Check db if already allowed.
           const auto [err, msg, is_allowed] = PMA_SQL::is_allowed_ip_port(
               sqliteCtx, data->addr_port_info.client_addr,
               data->addr_port_info.local_port,
