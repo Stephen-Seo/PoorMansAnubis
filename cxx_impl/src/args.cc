@@ -85,8 +85,8 @@ void pma_print_usage() {
       "  --fails-max=<count> : Set how many times a client must fail to be put "
       "on timeout");
   PMA_Println(
-      "  --threads=<integer> : Defaults to 4. Setting it to 3x of your maximum "
-      "thread count is a sane value");
+      "  --threads=<integer> : Defaults to 16. Setting it to 3x of your "
+      "maximum thread count is a sane value");
   PMA_Println(
       "  --enable-thread-limit : Use alternative thread usage implementation; "
       "no thread pool, just up to a maximum of spawned threads");
