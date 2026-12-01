@@ -2,6 +2,8 @@
 
 ## Upcoming Changes
 
+## Version 0.5.3
+
 `cxx_impl`: Minor refactorings related to databases; clients in "allow cache"
 should not need to query the db.
 
