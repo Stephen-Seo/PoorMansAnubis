@@ -36,7 +36,7 @@ set(ZSTD_DOWNLOAD_URL "https://github.com/facebook/zstd/releases/download/v${ZST
 set(BROTLI_VERSION "1.2.1")
 set(BROTLI_DOWNLOAD_URL "https://github.com/google/brotli/archive/refs/tags/v${BROTLI_VERSION}.tar.gz")
 
-set(OPENSSL_VERSION "4.1.0")
+set(OPENSSL_VERSION "4.1.1")
 set(OPENSSL_DOWNLOAD_URL "https://github.com/openssl/openssl/archive/refs/tags/openssl-${OPENSSL_VERSION}.tar.gz")
 
 set(CURL_VERSION "8.23.0")

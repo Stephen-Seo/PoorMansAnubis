@@ -41,7 +41,7 @@ ZSTD_DOWNLOAD_URL := https://github.com/facebook/zstd/releases/download/v${ZSTD_
 BROTLI_VERSION := 1.2.1
 BROTLI_DOWNLOAD_URL := https://github.com/google/brotli/archive/refs/tags/v${BROTLI_VERSION}.tar.gz
 
-OPENSSL_VERSION := 4.1.0
+OPENSSL_VERSION := 4.1.1
 OPENSSL_DOWNLOAD_URL := https://github.com/openssl/openssl/archive/refs/tags/openssl-${OPENSSL_VERSION}.tar.gz
 
 CURL_VERSION := 8.23.0
