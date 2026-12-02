@@ -14,7 +14,7 @@ SQLITE_VERSION := 3.54.1
 SQLITE_VERSION_NUMBER := 3540100
 SQLITE_DOWNLOAD_URL := https://sqlite.org/2026/sqlite-autoconf-${SQLITE_VERSION_NUMBER}.tar.gz
 
-BLAKE3_VERSION := 1.8.8
+BLAKE3_VERSION := 1.8.9
 BLAKE3_DOWNLOAD_URL := https://github.com/BLAKE3-team/BLAKE3/archive/refs/tags/${BLAKE3_VERSION}.tar.gz
 
 NGHTTP2_VERSION := 1.71.0
@@ -41,7 +41,7 @@ ZSTD_DOWNLOAD_URL := https://github.com/facebook/zstd/releases/download/v${ZSTD_
 BROTLI_VERSION := 1.2.1
 BROTLI_DOWNLOAD_URL := https://github.com/google/brotli/archive/refs/tags/v${BROTLI_VERSION}.tar.gz
 
-OPENSSL_VERSION := 4.1.0
+OPENSSL_VERSION := 4.1.1
 OPENSSL_DOWNLOAD_URL := https://github.com/openssl/openssl/archive/refs/tags/openssl-${OPENSSL_VERSION}.tar.gz
 
 CURL_VERSION := 8.23.0

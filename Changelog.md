@@ -2,6 +2,22 @@
 
 ## Upcoming Changes
 
+`cxx_impl`: Change default thread count from 4 to 16. Note that by default, the
+"thread limit" is used. Thus, when idle, there usually aren't any additional
+threads running handling client requests, and this thread count limits the
+maximum number of spawned threads to handle client requests.
+
+`cxx_impl`: Add a "ShutdownHandler" to stop persistent connections from not
+stopping when the process is closing. Should work with either native sockets or
+with libcurl (with or without `--enable-libcurl`).
+
+`cxx_impl` bundled update deps:
+
+ - blake3 1.8.8 -> 1.8.9
+ - openssl 4.1.0 -> 4.1.1
+
+`rust_impl`: `cargo update` (this includes updating blake3 to 1.8.9)
+
 ## Version 0.5.3
 
 `cxx_impl`: Minor refactorings related to databases; clients in "allow cache"

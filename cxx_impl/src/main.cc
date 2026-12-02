@@ -67,6 +67,69 @@ void receive_signal(int sig) {
 
 void ignore_sigpipe(__attribute__((unused)) int sig) {}
 
+class ShutdownHandler {
+ public:
+  ShutdownHandler();
+  ~ShutdownHandler();
+
+  // disallow move
+  ShutdownHandler(ShutdownHandler &&other) = delete;
+  ShutdownHandler &operator=(ShutdownHandler &&other) = delete;
+
+  // disallow copy
+  ShutdownHandler(const ShutdownHandler &other) = delete;
+  ShutdownHandler &operator=(const ShutdownHandler &other) = delete;
+
+  void set_immediate_shutdown();
+
+  template <typename T, typename RatioT>
+  void set_shutdown_with_delay(std::chrono::duration<T, RatioT> delay);
+
+  bool is_shutdown();
+
+ private:
+  std::shared_mutex sm;
+  std::chrono::steady_clock::time_point shutdown_time;
+  bool active_flag;
+  bool shutdown_flag;
+};
+
+ShutdownHandler::ShutdownHandler()
+    : sm(), shutdown_time(), active_flag(false), shutdown_flag(false) {}
+
+ShutdownHandler::~ShutdownHandler() {}
+
+void ShutdownHandler::set_immediate_shutdown() {
+  std::unique_lock lock(sm);
+  shutdown_flag = true;
+}
+
+template <typename T, typename RatioT>
+void ShutdownHandler::set_shutdown_with_delay(
+    std::chrono::duration<T, RatioT> delay) {
+  std::unique_lock lock(sm);
+  shutdown_time = std::chrono::steady_clock::now() + delay;
+  active_flag = true;
+}
+
+bool ShutdownHandler::is_shutdown() {
+  std::shared_lock slock(sm);
+  if (shutdown_flag) {
+    return true;
+  } else if (active_flag) {
+    auto now = std::chrono::steady_clock::now();
+    if (now > shutdown_time) {
+      slock.unlock();
+      std::unique_lock ulock(sm);
+      active_flag = false;
+      shutdown_flag = true;
+      return true;
+    }
+  }
+
+  return false;
+}
+
 struct AddrPortInfo {
   std::optional<std::string> remaining_buffer;
   std::string host_addr;
@@ -87,6 +150,7 @@ struct ThreadData {
   std::unordered_map<std::string,
                      std::chrono::time_point<std::chrono::steady_clock> >
       *cached_allowed;
+  ShutdownHandler *shutdown_handler;
   int conn_fd;
   int dest_conn_fd;
 
@@ -152,6 +216,10 @@ std::vector<uint8_t> internal_blake3_hash_fn(void *data, size_t size) {
 
 size_t pma_curl_data_callback(char *buf, size_t size, size_t nmemb, void *ud) {
   ThreadData *data = reinterpret_cast<ThreadData *>(ud);
+
+  if (data->shutdown_handler->is_shutdown()) {
+    return CURL_WRITEFUNC_ERROR;
+  }
 
   size_t bytes = size * nmemb;
 
@@ -324,6 +392,12 @@ size_t pma_curl_body_send_callback(char *buf, size_t size, size_t nitems,
   void **ptrs = reinterpret_cast<void **>(ud);
   std::string *body = reinterpret_cast<std::string *>(ptrs[0]);
   size_t *count = reinterpret_cast<size_t *>(ptrs[1]);
+  ShutdownHandler *shutdown_handler =
+      reinterpret_cast<ShutdownHandler *>(ptrs[2]);
+
+  if (shutdown_handler->is_shutdown()) {
+    return CURL_READFUNC_ABORT;
+  }
 
   size_t min = (size * nitems) < body->size() ? size * nitems : body->size();
   std::memcpy(buf, body->data() + *count, min);
@@ -501,12 +575,13 @@ void do_curl_forwarding(ThreadData *data, const PMA_HTTP::Request &req,
   }
 
   // Set callback for sending data
-  void **ptrs = reinterpret_cast<void **>(std::malloc(sizeof(void *) * 2));
+  void **ptrs = reinterpret_cast<void **>(std::malloc(sizeof(void *) * 3));
   GenericCleanup<void ***> ptrs_cleanup(
       &ptrs, [](void ****ptrs) { std::free(**ptrs); });
   size_t count = 0;
   ptrs[0] = const_cast<std::string *>(&req.body);
   ptrs[1] = &count;
+  ptrs[2] = data->shutdown_handler;
   if (req.method == "GET") {
 #ifndef NDEBUG
     PMA_Println("NOTICE: Sending client {} GET request...",
@@ -905,7 +980,7 @@ void do_ipv4_socket_forwarding(ThreadData *data, std::bitset<32> &forward_flags,
 
     size_t wait_ticks = 0;
 
-    while (true) {
+    while (!data->shutdown_handler->is_shutdown()) {
       ssize_t write_ret = -1;
       if (socket_fd < 0 && using_dest_conn_fd) {
         goto USING_DEST_CONN_FD;
@@ -954,6 +1029,10 @@ void do_ipv4_socket_forwarding(ThreadData *data, std::bitset<32> &forward_flags,
     }
   }
 
+  if (data->shutdown_handler->is_shutdown()) {
+    return;
+  }
+
   // Must be REQ_READ_BUF_SIZE + 2, because up to 2 bytes are appended later.
   std::array<char, REQ_READ_BUF_SIZE + 2> buf;
   int_fast8_t before_first_line = 1;
@@ -1000,7 +1079,8 @@ void do_ipv4_socket_forwarding(ThreadData *data, std::bitset<32> &forward_flags,
   };
 
   // PMA_EPrintln("DEBUG: start response loop");
-  while (wait_ticks < data->args->req_timeout_ticks && !force_break) {
+  while (wait_ticks < data->args->req_timeout_ticks && !force_break &&
+         !data->shutdown_handler->is_shutdown()) {
     skip_before_idx = 0;
     ssize_t read_ret = -1;
     if (forward_flags.test(1) && !before_content) {
@@ -1341,7 +1421,8 @@ void thread_handle_connection_fn(void *ud) {
   // Lazy load the connection to msql.
   std::optional<PMA_MSQL::Connection> msql_conn_opt;
 
-  while (data->addr_port_info.ticks < THREAD_TIMEOUT_TICKS) {
+  while (data->addr_port_info.ticks < THREAD_TIMEOUT_TICKS &&
+         !data->shutdown_handler->is_shutdown()) {
     std::this_thread::sleep_for(SLEEP_MILLISECONDS_CHRONO);
     data->addr_port_info.ticks += 1;
 
@@ -2686,6 +2767,8 @@ int main(int argc, char **argv) {
       periodic_cache_allow_cleanup_fn, &args, &cleanup_thread_cv,
       &cleanup_thread_mutex, &cached_allowed_mutex, &cached_allowed);
 
+  ShutdownHandler shutdown_handler{};
+
   int ret;
   while (!interrupt_received) {
     std::this_thread::sleep_for(SLEEP_MILLISECONDS_CHRONO);
@@ -2762,6 +2845,7 @@ int main(int argc, char **argv) {
           new_data->msql_conf_opt = &msql_conf_opt;
           new_data->cached_allowed_mutex = &cached_allowed_mutex;
           new_data->cached_allowed = &cached_allowed;
+          new_data->shutdown_handler = &shutdown_handler;
           new_data->conn_fd = ret;
           new_data->dest_conn_fd = -1;
 
@@ -2805,6 +2889,7 @@ int main(int argc, char **argv) {
           new_data->msql_conf_opt = &msql_conf_opt;
           new_data->cached_allowed_mutex = &cached_allowed_mutex;
           new_data->cached_allowed = &cached_allowed;
+          new_data->shutdown_handler = &shutdown_handler;
           new_data->conn_fd = ret;
           new_data->dest_conn_fd = -1;
 
@@ -2821,6 +2906,8 @@ int main(int argc, char **argv) {
 
     std::cout << std::flush;
   }
+
+  shutdown_handler.set_shutdown_with_delay(std::chrono::seconds(5));
 
   cleanup_thread_cv.notify_all();
   cleanup_thread_handle.join();

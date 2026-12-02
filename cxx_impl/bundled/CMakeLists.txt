@@ -9,7 +9,7 @@ set(SQLITE_VERSION "3.54.1")
 set(SQLITE_VERSION_NUMBER "3540100")
 set(SQLITE_DOWNLOAD_URL "https://sqlite.org/2026/sqlite-autoconf-${SQLITE_VERSION_NUMBER}.tar.gz")
 
-set(BLAKE3_VERSION "1.8.8")
+set(BLAKE3_VERSION "1.8.9")
 set(BLAKE3_DOWNLOAD_URL "https://github.com/BLAKE3-team/BLAKE3/archive/refs/tags/${BLAKE3_VERSION}.tar.gz")
 
 set(NGHTTP2_VERSION "1.71.0")
@@ -36,7 +36,7 @@ set(ZSTD_DOWNLOAD_URL "https://github.com/facebook/zstd/releases/download/v${ZST
 set(BROTLI_VERSION "1.2.1")
 set(BROTLI_DOWNLOAD_URL "https://github.com/google/brotli/archive/refs/tags/v${BROTLI_VERSION}.tar.gz")
 
-set(OPENSSL_VERSION "4.1.0")
+set(OPENSSL_VERSION "4.1.1")
 set(OPENSSL_DOWNLOAD_URL "https://github.com/openssl/openssl/archive/refs/tags/openssl-${OPENSSL_VERSION}.tar.gz")
 
 set(CURL_VERSION "8.23.0")

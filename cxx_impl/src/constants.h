@@ -63,7 +63,7 @@ constexpr uint64_t CACHED_ALLOW_CLEAN_INTERVAL = 15;
 
 constexpr int SOCKET_BACKLOG_SIZE = 2048;
 
-constexpr uint32_t DEFAULT_THREAD_COUNT = 4;
+constexpr uint32_t DEFAULT_THREAD_COUNT = 16;
 
 constexpr uint_fast8_t CONNECTION_RETRY_COUNT_MAX = 100;
 constexpr std::chrono::milliseconds CONNECTION_RETRY_DELAY =
