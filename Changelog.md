@@ -2,6 +2,8 @@
 
 ## Upcoming Changes
 
+## Version 0.6.0
+
 `cxx_impl`: Change default thread count from 4 to 16. Note that by default, the
 "thread limit" is used. Thus, when idle, there usually aren't any additional
 threads running handling client requests, and this thread count limits the
