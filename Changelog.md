@@ -16,6 +16,8 @@ with libcurl (with or without `--enable-libcurl`).
  - blake3 1.8.8 -> 1.8.9
  - openssl 4.1.0 -> 4.1.1
 
+`rust_impl`: `cargo update` (this includes updating blake3 to 1.8.9)
+
 ## Version 0.5.3
 
 `cxx_impl`: Minor refactorings related to databases; clients in "allow cache"
