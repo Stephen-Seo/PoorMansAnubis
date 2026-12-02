@@ -7,6 +7,10 @@
 threads running handling client requests, and this thread count limits the
 maximum number of spawned threads to handle client requests.
 
+`cxx_impl`: Add a "ShutdownHandler" to stop persistent connections from not
+stopping when the process is closing. Should work with either native sockets or
+with libcurl (with or without `--enable-libcurl`).
+
 ## Version 0.5.3
 
 `cxx_impl`: Minor refactorings related to databases; clients in "allow cache"
