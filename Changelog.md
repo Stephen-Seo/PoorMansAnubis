@@ -11,6 +11,11 @@ maximum number of spawned threads to handle client requests.
 stopping when the process is closing. Should work with either native sockets or
 with libcurl (with or without `--enable-libcurl`).
 
+`cxx_impl` bundled update deps:
+
+ - blake3 1.8.8 -> 1.8.9
+ - openssl 4.1.0 -> 4.1.1
+
 ## Version 0.5.3
 
 `cxx_impl`: Minor refactorings related to databases; clients in "allow cache"
