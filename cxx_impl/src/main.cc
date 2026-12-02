@@ -1075,7 +1075,8 @@ void do_ipv4_socket_forwarding(ThreadData *data, std::bitset<32> &forward_flags,
   };
 
   // PMA_EPrintln("DEBUG: start response loop");
-  while (wait_ticks < data->args->req_timeout_ticks && !force_break) {
+  while (wait_ticks < data->args->req_timeout_ticks && !force_break &&
+         !data->shutdown_handler->is_shutdown()) {
     skip_before_idx = 0;
     ssize_t read_ret = -1;
     if (forward_flags.test(1) && !before_content) {
