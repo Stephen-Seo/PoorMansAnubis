@@ -82,8 +82,8 @@ class ShutdownHandler {
 
   void set_immediate_shutdown();
 
-  template <typename T>
-  void set_shutdown_with_delay(T delay);
+  template <typename T, typename RatioT>
+  void set_shutdown_with_delay(std::chrono::duration<T, RatioT> delay);
 
   bool is_shutdown();
 
@@ -104,8 +104,9 @@ void ShutdownHandler::set_immediate_shutdown() {
   shutdown_flag = true;
 }
 
-template <typename T>
-void ShutdownHandler::set_shutdown_with_delay(T delay) {
+template <typename T, typename RatioT>
+void ShutdownHandler::set_shutdown_with_delay(
+    std::chrono::duration<T, RatioT> delay) {
   std::unique_lock lock(sm);
   shutdown_time = std::chrono::steady_clock::now() + delay;
   active_flag = true;
