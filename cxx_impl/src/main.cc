@@ -217,6 +217,10 @@ std::vector<uint8_t> internal_blake3_hash_fn(void *data, size_t size) {
 size_t pma_curl_data_callback(char *buf, size_t size, size_t nmemb, void *ud) {
   ThreadData *data = reinterpret_cast<ThreadData *>(ud);
 
+  if (data->shutdown_handler->is_shutdown()) {
+    return CURL_WRITEFUNC_ERROR;
+  }
+
   size_t bytes = size * nmemb;
 
   std::array<char, 32> count_buf;
