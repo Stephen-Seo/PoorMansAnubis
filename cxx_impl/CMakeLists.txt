@@ -15,6 +15,7 @@ set(poor_mans_anubis_bundled_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/db_msql.cc"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/thread_pool.cc"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/thread_limit.cc"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/shutdown_handler.cc"
 )
 
 if("${CMAKE_BUILD_TYPE}" STREQUAL "")

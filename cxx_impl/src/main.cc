@@ -49,6 +49,7 @@
 #include "i_work.h"
 #include "poor_mans_print.h"
 #include "raylib_test.h"
+#include "shutdown_handler.h"
 #include "thread_limit.h"
 #include "thread_pool.h"
 
@@ -66,69 +67,6 @@ void receive_signal(int sig) {
 }
 
 void ignore_sigpipe(__attribute__((unused)) int sig) {}
-
-class ShutdownHandler {
- public:
-  ShutdownHandler();
-  ~ShutdownHandler();
-
-  // disallow move
-  ShutdownHandler(ShutdownHandler &&other) = delete;
-  ShutdownHandler &operator=(ShutdownHandler &&other) = delete;
-
-  // disallow copy
-  ShutdownHandler(const ShutdownHandler &other) = delete;
-  ShutdownHandler &operator=(const ShutdownHandler &other) = delete;
-
-  void set_immediate_shutdown();
-
-  template <typename T, typename RatioT>
-  void set_shutdown_with_delay(std::chrono::duration<T, RatioT> delay);
-
-  bool is_shutdown();
-
- private:
-  std::shared_mutex sm;
-  std::chrono::steady_clock::time_point shutdown_time;
-  bool active_flag;
-  bool shutdown_flag;
-};
-
-ShutdownHandler::ShutdownHandler()
-    : sm(), shutdown_time(), active_flag(false), shutdown_flag(false) {}
-
-ShutdownHandler::~ShutdownHandler() {}
-
-void ShutdownHandler::set_immediate_shutdown() {
-  std::unique_lock lock(sm);
-  shutdown_flag = true;
-}
-
-template <typename T, typename RatioT>
-void ShutdownHandler::set_shutdown_with_delay(
-    std::chrono::duration<T, RatioT> delay) {
-  std::unique_lock lock(sm);
-  shutdown_time = std::chrono::steady_clock::now() + delay;
-  active_flag = true;
-}
-
-bool ShutdownHandler::is_shutdown() {
-  std::shared_lock slock(sm);
-  if (shutdown_flag) {
-    return true;
-  } else if (active_flag) {
-    auto now = std::chrono::steady_clock::now();
-    if (now > shutdown_time) {
-      slock.unlock();
-      std::unique_lock ulock(sm);
-      active_flag = false;
-      shutdown_flag = true;
-      return true;
-    }
-  }
-
-  return false;
-}
 
 struct AddrPortInfo {
   std::optional<std::string> remaining_buffer;
