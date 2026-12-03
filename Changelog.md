@@ -2,6 +2,8 @@
 
 ## Upcoming Changes
 
+`cxx_impl`: Minor refactorings related to "ShutdownHandler".
+
 ## Version 0.6.0
 
 `cxx_impl`: Change default thread count from 4 to 16. Note that by default, the
