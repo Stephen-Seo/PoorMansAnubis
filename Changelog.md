@@ -8,6 +8,8 @@
 
  - xz (lzma) 5.8.4 -> 5.8.5
 
+`rust_impl`: `cargo update`.
+
 ## Version 0.6.0
 
 `cxx_impl`: Change default thread count from 4 to 16. Note that by default, the
