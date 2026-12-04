@@ -2,6 +2,8 @@
 
 ## Upcoming Changes
 
+## Version 0.6.1
+
 `cxx_impl`: Minor refactorings related to "ShutdownHandler".
 
 `cxx_impl`: Update bundled dependencies:
