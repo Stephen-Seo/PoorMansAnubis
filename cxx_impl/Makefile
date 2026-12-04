@@ -63,7 +63,8 @@ SOURCES := \
 	src/args.cc \
 	src/db_msql.cc \
 	src/thread_pool.cc \
-	src/thread_limit.cc
+	src/thread_limit.cc \
+	src/shutdown_handler.cc
 HEADERS := \
 	src/db.h \
 	src/constants.h \
@@ -75,6 +76,7 @@ HEADERS := \
 	src/db_msql_capi.h \
 	src/thread_pool.h \
 	src/thread_limit.h \
+	src/shutdown_handler.h \
 	src/version.h
 
 CHALL_IMPL_SOURCES := \
