@@ -29,7 +29,7 @@ LIBIDN2_DOWNLOAD_URL := https://mirrors.ocf.berkeley.edu/gnu/libidn/libidn2-${LI
 ZLIB_VERSION := 1.4
 ZLIB_DOWNLOAD_URL := https://github.com/madler/zlib/releases/download/v${ZLIB_VERSION}/zlib-${ZLIB_VERSION}.tar.xz
 
-XZ_VERSION := 5.8.4
+XZ_VERSION := 5.8.5
 XZ_DOWNLOAD_URL := https://github.com/tukaani-project/xz/archive/refs/tags/v${XZ_VERSION}.tar.gz
 
 LZ4_VERSION := 1.11.1

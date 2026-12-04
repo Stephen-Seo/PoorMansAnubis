@@ -24,7 +24,7 @@ set(LIBIDN2_DOWNLOAD_URL "https://mirrors.ocf.berkeley.edu/gnu/libidn/libidn2-${
 set(ZLIB_VERSION "1.4")
 set(ZLIB_DOWNLOAD_URL "https://github.com/madler/zlib/releases/download/v${ZLIB_VERSION}/zlib-${ZLIB_VERSION}.tar.xz")
 
-set(XZ_VERSION "5.8.4")
+set(XZ_VERSION "5.8.5")
 set(XZ_DOWNLOAD_URL "https://github.com/tukaani-project/xz/archive/refs/tags/v${XZ_VERSION}.tar.gz")
 
 set(LZ4_VERSION "1.11.1")
