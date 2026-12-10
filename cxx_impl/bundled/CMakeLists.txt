@@ -5,8 +5,8 @@ if(NOT DISABLE_BUNDLED_NOTICE)
     message(WARNING "Note that this CMakeLists.txt builds cxx_impl BUNDLED!")
 endif()
 
-set(SQLITE_VERSION "3.54.1")
-set(SQLITE_VERSION_NUMBER "3540100")
+set(SQLITE_VERSION "3.55.0")
+set(SQLITE_VERSION_NUMBER "3550000")
 set(SQLITE_DOWNLOAD_URL "https://sqlite.org/2026/sqlite-autoconf-${SQLITE_VERSION_NUMBER}.tar.gz")
 
 set(BLAKE3_VERSION "1.8.9")
@@ -39,8 +39,8 @@ set(BROTLI_DOWNLOAD_URL "https://github.com/google/brotli/archive/refs/tags/v${B
 set(OPENSSL_VERSION "4.1.1")
 set(OPENSSL_DOWNLOAD_URL "https://github.com/openssl/openssl/archive/refs/tags/openssl-${OPENSSL_VERSION}.tar.gz")
 
-set(CURL_VERSION "8.23.0")
-set(CURL_TAG "curl-8_23_0")
+set(CURL_VERSION "8.24.0")
+set(CURL_TAG "curl-8_24_0")
 set(CURL_DOWNLOAD_URL "https://github.com/curl/curl/releases/download/${CURL_TAG}/curl-${CURL_VERSION}.tar.xz")
 
 if(NOT DEFINED BUILD_CC)

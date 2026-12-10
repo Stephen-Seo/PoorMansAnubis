@@ -10,8 +10,8 @@ TARGET_TRIPLE ?= x86_64-pc-linux-gnu
 TARGET_ARCH ?= x86_64
 # Note that aarch64 linux is typically: aarch64-linux-gnu
 
-SQLITE_VERSION := 3.54.1
-SQLITE_VERSION_NUMBER := 3540100
+SQLITE_VERSION := 3.55.0
+SQLITE_VERSION_NUMBER := 3550000
 SQLITE_DOWNLOAD_URL := https://sqlite.org/2026/sqlite-autoconf-${SQLITE_VERSION_NUMBER}.tar.gz
 
 BLAKE3_VERSION := 1.8.9
@@ -44,8 +44,8 @@ BROTLI_DOWNLOAD_URL := https://github.com/google/brotli/archive/refs/tags/v${BRO
 OPENSSL_VERSION := 4.1.1
 OPENSSL_DOWNLOAD_URL := https://github.com/openssl/openssl/archive/refs/tags/openssl-${OPENSSL_VERSION}.tar.gz
 
-CURL_VERSION := 8.23.0
-CURL_TAG := curl-8_23_0
+CURL_VERSION := 8.24.0
+CURL_TAG := curl-8_24_0
 CURL_DOWNLOAD_URL := https://github.com/curl/curl/releases/download/${CURL_TAG}/curl-${CURL_VERSION}.tar.xz
 
 ifeq (${TARGET_ARCH},aarch64)

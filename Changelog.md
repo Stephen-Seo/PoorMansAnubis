@@ -2,6 +2,13 @@
 
 ## Upcoming Changes
 
+`rust_impl`: `cargo update`, minor update to Cargo.toml.
+
+`cxx_impl`: Bundled dependency updates:
+
+ - curl 8.23.0 -> 8.24.0
+ - sqlite 3.54.1 -> 3.55.0
+
 ## Version 0.6.1
 
 `cxx_impl`: Minor refactorings related to "ShutdownHandler".
