@@ -10,8 +10,8 @@ TARGET_TRIPLE ?= x86_64-pc-linux-gnu
 TARGET_ARCH ?= x86_64
 # Note that aarch64 linux is typically: aarch64-linux-gnu
 
-SQLITE_VERSION := 3.54.1
-SQLITE_VERSION_NUMBER := 3540100
+SQLITE_VERSION := 3.55.0
+SQLITE_VERSION_NUMBER := 3550000
 SQLITE_DOWNLOAD_URL := https://sqlite.org/2026/sqlite-autoconf-${SQLITE_VERSION_NUMBER}.tar.gz
 
 BLAKE3_VERSION := 1.8.9

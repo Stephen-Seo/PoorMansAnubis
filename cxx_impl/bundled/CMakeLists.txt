@@ -5,8 +5,8 @@ if(NOT DISABLE_BUNDLED_NOTICE)
     message(WARNING "Note that this CMakeLists.txt builds cxx_impl BUNDLED!")
 endif()
 
-set(SQLITE_VERSION "3.54.1")
-set(SQLITE_VERSION_NUMBER "3540100")
+set(SQLITE_VERSION "3.55.0")
+set(SQLITE_VERSION_NUMBER "3550000")
 set(SQLITE_DOWNLOAD_URL "https://sqlite.org/2026/sqlite-autoconf-${SQLITE_VERSION_NUMBER}.tar.gz")
 
 set(BLAKE3_VERSION "1.8.9")
