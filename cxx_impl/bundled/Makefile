@@ -44,8 +44,8 @@ BROTLI_DOWNLOAD_URL := https://github.com/google/brotli/archive/refs/tags/v${BRO
 OPENSSL_VERSION := 4.1.1
 OPENSSL_DOWNLOAD_URL := https://github.com/openssl/openssl/archive/refs/tags/openssl-${OPENSSL_VERSION}.tar.gz
 
-CURL_VERSION := 8.23.0
-CURL_TAG := curl-8_23_0
+CURL_VERSION := 8.24.0
+CURL_TAG := curl-8_24_0
 CURL_DOWNLOAD_URL := https://github.com/curl/curl/releases/download/${CURL_TAG}/curl-${CURL_VERSION}.tar.xz
 
 ifeq (${TARGET_ARCH},aarch64)
