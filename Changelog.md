@@ -2,6 +2,8 @@
 
 ## Upcoming Changes
 
+## Version 0.6.2
+
 `rust_impl`: `cargo update`, minor update to Cargo.toml.
 
 `cxx_impl`: Bundled dependency updates:
