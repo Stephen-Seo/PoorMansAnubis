@@ -4,6 +4,10 @@
 
 `rust_impl`: Minor refactorings related to Error handling.
 
+`cxx_impl`: Change default thread count to 64 (from 16). This should better
+handle cases where client connections persist after a request, causing threads
+to hang unnecessarily until the connection is timed out.
+
 ## Version 0.6.2
 
 `rust_impl`: `cargo update`, minor update to Cargo.toml.
