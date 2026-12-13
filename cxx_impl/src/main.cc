@@ -103,22 +103,21 @@ void ThreadData::add_cached_allowed(std::string ip_port) {
   std::unique_lock lock(*this->cached_allowed_mutex);
   if (auto iter = cached_allowed->find(ip_port);
       iter != cached_allowed->end()) {
-    iter->second = std::chrono::steady_clock::now();
+    iter->second =
+        std::chrono::steady_clock::now() + args->cached_allow_entry_expire_time;
   } else {
     this->cached_allowed->insert(
-        std::make_pair(ip_port, std::chrono::steady_clock::now()));
+        std::make_pair(ip_port, std::chrono::steady_clock::now() +
+                                    args->cached_allow_entry_expire_time));
   }
 }
 
 bool ThreadData::is_cached_allowed(std::string ip_port) {
-  const auto time_now = std::chrono::steady_clock::now();
-  {
-    std::shared_lock lock(*this->cached_allowed_mutex);
-    if (auto iter = this->cached_allowed->find(ip_port);
-        iter != this->cached_allowed->end()) {
-      if (time_now - iter->second < args->cached_allow_entry_expire_time) {
-        return true;
-      }
+  std::shared_lock lock(*this->cached_allowed_mutex);
+  if (auto iter = this->cached_allowed->find(ip_port);
+      iter != this->cached_allowed->end()) {
+    if (std::chrono::steady_clock::now() < iter->second) {
+      return true;
     }
   }
 
