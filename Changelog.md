@@ -2,6 +2,8 @@
 
 ## Upcoming Changes
 
+`rust_impl`: Minor refactorings related to Error handling.
+
 ## Version 0.6.2
 
 `rust_impl`: `cargo update`, minor update to Cargo.toml.
