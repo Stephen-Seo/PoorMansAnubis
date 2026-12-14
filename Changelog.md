@@ -2,6 +2,8 @@
 
 ## Upcoming Changes
 
+## Version 0.6.3
+
 `rust_impl`: Minor refactorings related to Error handling.
 
 `cxx_impl`: Change default thread count to 64 (from 16). This should better
