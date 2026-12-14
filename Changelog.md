@@ -10,6 +10,8 @@ to hang unnecessarily until the connection is timed out.
 
 `cxx_impl`: Refactor timestamp handling for the "allow cache".
 
+`rust_impl`: `cargo update`, update dependencies.
+
 ## Version 0.6.2
 
 `rust_impl`: `cargo update`, minor update to Cargo.toml.
