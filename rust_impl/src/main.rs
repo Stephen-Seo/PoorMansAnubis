@@ -1633,7 +1633,7 @@ async fn init_id_to_port_mysql(args: &args::Args, port: u16) -> Result<String, E
 
     let mut hasher = blake3::Hasher::new();
     let mut buf = [0u8; GETRANDOM_BUF_SIZE];
-    getrandom::fill(&mut buf).map_err(Into::<Error>::into)?;
+    getrandom::fill(&mut buf).map_err(Error::from)?;
     hasher.update(&buf);
     hash = hasher.finalize().to_string();
 
@@ -1655,7 +1655,7 @@ async fn init_id_to_port_mysql(args: &args::Args, port: u16) -> Result<String, E
 
             if id == hash {
                 hasher = blake3::Hasher::new();
-                getrandom::fill(&mut buf).map_err(Into::<Error>::into)?;
+                getrandom::fill(&mut buf).map_err(Error::from)?;
                 hasher.update(&buf);
                 hash = hasher.finalize().to_string();
                 continue;

@@ -203,6 +203,20 @@ then one must enable libcurl with `--enable-libcurl`.
 
 ================================================================================
 
+THREAD COUNT
+
+================================================================================
+
+One must scale the thread count to the expected load on PoorMansAnubis when
+using the C++ version. The Rust version depends on Salvo to decide on spawning
+threads for requests. If one gets 1000 requests per second, then setting the
+thread count to a high value like 5120 might be a better value. By default on
+the C++ version, a thread-limit is used, such that threads are only spawned on
+demand, but not if the number of running threads reach the limit.
+
+
+================================================================================
+
 EXAMPLE Nginx CONFIG
 
 ================================================================================
