@@ -2,6 +2,8 @@
 
 ## Upcoming Changes
 
+`rust_impl/msql_ffi`: `cargo update`.
+
 ## Version 0.6.3
 
 `rust_impl`: Minor refactorings related to Error handling.
