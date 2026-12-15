@@ -13,6 +13,9 @@ fn main() {
     println!("cargo:rustc-link-lib=static=raylib");
     println!("cargo:rustc-link-lib=static=JupiteroidBold");
 
+    #[cfg(not(feature = "msql"))]
+    println!("cargo:rustc-link-lib=stdc++");
+
     let out_path = PathBuf::from(env::var("OUT_DIR").unwrap());
 
     let bindings = bindgen::Builder::default()

@@ -20,6 +20,7 @@ use std::{error, fmt::Display};
 pub enum Error {
     Generic(String),
     GenericStaticStr(&'static str),
+    #[cfg(feature = "sqlite")]
     Sqlite(rusqlite::Error),
     IO(std::io::Error),
     Reqwest(reqwest::Error),
@@ -41,6 +42,7 @@ impl error::Error for Error {
         match self {
             Error::Generic(_) => None,
             Error::GenericStaticStr(_) => None,
+            #[cfg(feature = "sqlite")]
             Error::Sqlite(error) => error.source(),
             Error::IO(error) => error.source(),
             Error::Reqwest(error) => error.source(),
@@ -63,6 +65,7 @@ impl Display for Error {
         match self {
             Error::Generic(s) => f.write_str(s),
             Error::GenericStaticStr(s) => f.write_str(s),
+            #[cfg(feature = "sqlite")]
             Error::Sqlite(error) => error.fmt(f),
             Error::IO(error) => error.fmt(f),
             Error::Reqwest(error) => error.fmt(f),
@@ -106,6 +109,7 @@ impl From<&str> for Error {
     }
 }
 
+#[cfg(feature = "sqlite")]
 impl From<rusqlite::Error> for Error {
     fn from(value: rusqlite::Error) -> Self {
         Error::Sqlite(value)

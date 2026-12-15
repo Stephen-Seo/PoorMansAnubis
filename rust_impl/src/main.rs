@@ -25,16 +25,20 @@ mod salvo_compat;
 mod signal;
 
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, RwLock as StdRwLock};
-use std::time::{Duration, Instant};
-
+#[cfg(feature = "msql")]
 use std::path::Path;
+#[cfg(feature = "msql")]
+use std::sync::Mutex;
+use std::sync::{Arc, RwLock as StdRwLock};
+use std::time::{Duration, Instant};
 
 use reqwest::Client;
 use reqwest::redirect::Policy;
+#[cfg(feature = "sqlite")]
 use rusqlite::Connection;
 use salvo::prelude::*;
 use tokio::sync::RwLock;
+#[cfg(feature = "msql")]
 use tokio::{
     fs::File,
     io::{AsyncBufReadExt, BufReader},
@@ -42,6 +46,7 @@ use tokio::{
 
 use error::Error;
 
+#[cfg(feature = "msql")]
 use msql_ffi::{MSQLParamsWrapper, MSQLValueEnum, MSQLWrapper};
 
 use crate::constants::{HTML_BEGIN_GENERIC, HTML_END_GENERIC};
@@ -50,12 +55,14 @@ use crate::helpers::GenericCleanup;
 const GETRANDOM_BUF_SIZE: usize = 64;
 
 #[allow(unused)]
+#[cfg(feature = "msql")]
 const MSQL_RUST_SEQ_ID_1_CREATE: &str = r"CREATE TABLE IF NOT EXISTS RUST_SEQ_ID_1 (
         ID INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
         SEQ_ID INT8 UNSIGNED NOT NULL
     )";
 
 #[allow(unused)]
+#[cfg(feature = "msql")]
 const MSQL_RUST_CHALLENGE_FACTORS_5_CREATE: &str = r"CREATE TABLE IF NOT EXISTS RUST_CHALLENGE_FACTORS_5 (
         ID CHAR(64) CHARACTER SET ascii NOT NULL PRIMARY KEY,
         IP VARCHAR(45) NOT NULL,
@@ -65,6 +72,7 @@ const MSQL_RUST_CHALLENGE_FACTORS_5_CREATE: &str = r"CREATE TABLE IF NOT EXISTS 
     )";
 
 #[allow(unused)]
+#[cfg(feature = "msql")]
 const MSQL_RUST_INTERACTIVE_CHALLENGE_2_CREATE: &str = r"CREATE TABLE IF NOT EXISTS RUST_INTERACTIVE_CHALLENGE_2 (
         ID CHAR(64) CHARACTER SET ascii NOT NULL PRIMARY KEY,
         IP VARCHAR(45) NOT NULL,
@@ -76,6 +84,7 @@ const MSQL_RUST_INTERACTIVE_CHALLENGE_2_CREATE: &str = r"CREATE TABLE IF NOT EXI
     )";
 
 #[allow(unused)]
+#[cfg(feature = "msql")]
 const MSQL_RUST_ALLOWED_IPS_1_CREATE: &str = r"CREATE TABLE IF NOT EXISTS RUST_ALLOWED_IPS_1 (
         ID INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
         IP VARCHAR(45) NOT NULL,
@@ -85,6 +94,7 @@ const MSQL_RUST_ALLOWED_IPS_1_CREATE: &str = r"CREATE TABLE IF NOT EXISTS RUST_A
     )";
 
 #[allow(unused)]
+#[cfg(feature = "msql")]
 const MSQL_RUST_ID_TO_PORT_4_CREATE: &str = r"CREATE TABLE IF NOT EXISTS RUST_ID_TO_PORT_4 (
         ID CHAR(64) CHARACTER SET ascii NOT NULL PRIMARY KEY,
         PORT INT UNSIGNED NOT NULL,
@@ -92,28 +102,33 @@ const MSQL_RUST_ID_TO_PORT_4_CREATE: &str = r"CREATE TABLE IF NOT EXISTS RUST_ID
     )";
 
 #[allow(unused)]
+#[cfg(feature = "msql")]
 const MSQL_RUST_TIMEOUT_1_CREATE: &str = r"CREATE TABLE IF NOT EXISTS RUST_TIMEOUT_1 (
         IP VARCHAR(45) NOT NULL PRIMARY KEY,
         ON_TIME DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
     )";
 
 #[allow(unused)]
+#[cfg(feature = "msql")]
 const MSQL_RUST_FAILS_CREATE: &str = r"CREATE TABLE IF NOT EXISTS RUST_FAILS (
         IP VARCHAR(45) NOT NULL PRIMARY KEY,
         COUNT INT UNSIGNED NOT NULL
     )";
 
 #[allow(unused)]
+#[cfg(feature = "sqlite")]
 const SQLITE_SEQ_ID_CREATE: &str = r"CREATE TABLE IF NOT EXISTS SEQ_ID
         (ID INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT)";
 
 #[allow(unused)]
+#[cfg(feature = "sqlite")]
 const SQLITE_ID_TO_PORT_CREATE: &str = r"CREATE TABLE IF NOT EXISTS ID_TO_PORT
         (ID TEXT NOT NULL PRIMARY KEY,
          PORT INT UNSIGNED NOT NULL,
          ON_TIME TEXT NOT NULL DEFAULT ( datetime() ) )";
 
 #[allow(unused)]
+#[cfg(feature = "sqlite")]
 const SQLITE_CHALLENGE_FACTOR_CREATE: &str = r"CREATE TABLE IF NOT EXISTS CHALLENGE_FACTOR
         (ID TEXT NOT NULL PRIMARY KEY,
          FACTORS TEXT NOT NULL,
@@ -122,6 +137,7 @@ const SQLITE_CHALLENGE_FACTOR_CREATE: &str = r"CREATE TABLE IF NOT EXISTS CHALLE
          ON_TIME TEXT DEFAULT ( datetime() ) )";
 
 #[allow(unused)]
+#[cfg(feature = "sqlite")]
 const SQLITE_INTERACTIVE_CHALLENGE_1_CREATE: &str = r"CREATE TABLE IF NOT EXISTS INTERACTIVE_CHALLENGE_1
         (ID TEXT NOT NULL PRIMARY KEY,
          ANSWER TEXT NOT NULL,
@@ -131,6 +147,7 @@ const SQLITE_INTERACTIVE_CHALLENGE_1_CREATE: &str = r"CREATE TABLE IF NOT EXISTS
          ON_TIME TEXT DEFAULT ( datetime() ) )";
 
 #[allow(unused)]
+#[cfg(feature = "sqlite")]
 const SQLITE_ALLOWED_IP_CREATE: &str = r"CREATE TABLE IF NOT EXISTS ALLOWED_IP
         (ID INTEGER PRIMARY KEY AUTOINCREMENT,
          IP TEXT NOT NULL,
@@ -138,11 +155,13 @@ const SQLITE_ALLOWED_IP_CREATE: &str = r"CREATE TABLE IF NOT EXISTS ALLOWED_IP
          ON_TIME TEXT NOT NULL DEFAULT ( datetime() ) )";
 
 #[allow(unused)]
+#[cfg(feature = "sqlite")]
 const SQLITE_TIMEOUT_CREATE: &str = r"CREATE TABLE IF NOT EXISTS TIMEOUT
         (IP TEXT NOT NULL PRIMARY KEY,
          ON_TIME TEXT DEFAULT ( datetime() ) )";
 
 #[allow(unused)]
+#[cfg(feature = "sqlite")]
 const SQLITE_FAILS_CREATE: &str = r"CREATE TABLE IF NOT EXISTS FAILS
         (IP TEXT NOT NULL PRIMARY KEY,
          COUNT INT NOT NULL)";
@@ -237,6 +256,7 @@ unsafe extern "C" {
     fn test_raylib();
 }
 
+#[cfg(feature = "msql")]
 async fn parse_db_conf(config: &Path) -> Result<HashMap<String, String>, Error> {
     let mut map: HashMap<String, String> = HashMap::new();
 
@@ -254,6 +274,7 @@ async fn parse_db_conf(config: &Path) -> Result<HashMap<String, String>, Error> 
     Ok(map)
 }
 
+#[cfg(feature = "msql")]
 async fn get_mysql_db_conn(args: &args::Args) -> Result<MSQLWrapper, Error> {
     if args.mysql_has_priority {
         let config_map = parse_db_conf(&args.mysql_config_file)
@@ -283,6 +304,7 @@ async fn get_mysql_db_conn(args: &args::Args) -> Result<MSQLWrapper, Error> {
     }
 }
 
+#[cfg(feature = "msql")]
 async fn init_mysql_db(args: &args::Args) -> Result<(), Error> {
     let mut conn = get_mysql_db_conn(args).await?;
 
@@ -327,6 +349,7 @@ async fn init_mysql_db(args: &args::Args) -> Result<(), Error> {
     Ok(())
 }
 
+#[cfg(feature = "sqlite")]
 async fn init_sqlite_db(args: &args::Args) -> Result<(), Error> {
     let conn = Connection::open(&args.sqlite_db_file)?;
 
@@ -369,10 +392,21 @@ async fn init_sqlite_db(args: &args::Args) -> Result<(), Error> {
 }
 
 async fn init_db(args: &args::Args) -> Result<(), Error> {
+    #[cfg(not(any(feature = "msql", feature = "sqlite")))]
+    compile_error!(r#"Either at least "msql" or "sqlite" features must be enabled."#);
+
     if args.mysql_has_priority {
+        #[cfg(feature = "msql")]
         init_mysql_db(args).await?;
+
+        #[cfg(not(feature = "msql"))]
+        panic!(r#"msql has priority but "msql" feature not enabled!"#);
     } else {
+        #[cfg(feature = "sqlite")]
         init_sqlite_db(args).await?;
+
+        #[cfg(not(feature = "sqlite"))]
+        panic!(r#"sqlite has priority but "sqlite" feature not enabled!"#);
     }
 
     Ok(())
@@ -514,6 +548,7 @@ async fn get_client_ip_addr(depot: &Depot, req: &mut Request) -> Result<ClientIP
     })
 }
 
+#[cfg(feature = "msql")]
 async fn get_next_seq_mysql(depot: &Depot) -> Result<u64, Error> {
     let seq: u64;
     let args: &args::Args = depot.get_typed().unwrap();
@@ -571,6 +606,7 @@ async fn get_next_seq_mysql(depot: &Depot) -> Result<u64, Error> {
     Ok(seq)
 }
 
+#[cfg(feature = "sqlite")]
 async fn get_next_seq_sqlite(args: &args::Args) -> Result<u64, Error> {
     let seq: i64;
     let conn = Connection::open(&args.sqlite_db_file)?;
@@ -585,6 +621,7 @@ async fn get_next_seq_sqlite(args: &args::Args) -> Result<u64, Error> {
                 conn.execute(r#"UPDATE SEQ_ID SET ID = ?1"#, (s + 1,))?;
             }
         }
+        #[cfg(feature = "sqlite")]
         Err(rusqlite::Error::QueryReturnedNoRows) => {
             seq = 1;
             conn.execute(r#"INSERT INTO SEQ_ID (ID) VALUES (1)"#, ())?;
@@ -595,6 +632,7 @@ async fn get_next_seq_sqlite(args: &args::Args) -> Result<u64, Error> {
     Ok(seq as u64)
 }
 
+#[cfg(feature = "msql")]
 async fn has_challenge_factor_id_mysql(depot: &Depot, hash: &str) -> Result<bool, Error> {
     let args: &args::Args = depot.get_typed().unwrap();
     let mut conn: MSQLWrapper = get_mysql_db_conn(args).await?;
@@ -617,6 +655,7 @@ async fn has_challenge_factor_id_mysql(depot: &Depot, hash: &str) -> Result<bool
     }
 }
 
+#[cfg(feature = "msql")]
 async fn has_interactive_challenge_id_msql(depot: &Depot, hash: &str) -> Result<bool, Error> {
     let args: &args::Args = depot.get_typed().unwrap();
     let mut conn: MSQLWrapper = get_mysql_db_conn(args).await?;
@@ -639,6 +678,7 @@ async fn has_interactive_challenge_id_msql(depot: &Depot, hash: &str) -> Result<
     }
 }
 
+#[cfg(feature = "sqlite")]
 async fn has_challenge_factor_id_sqlite(args: &args::Args, hash: &str) -> Result<bool, Error> {
     let conn = Connection::open(&args.sqlite_db_file)?;
 
@@ -652,6 +692,7 @@ async fn has_challenge_factor_id_sqlite(args: &args::Args, hash: &str) -> Result
     }
 }
 
+#[cfg(feature = "sqlite")]
 async fn has_interactive_challenge_id_sqlite(args: &args::Args, hash: &str) -> Result<bool, Error> {
     let conn = Connection::open(&args.sqlite_db_file)?;
 
@@ -665,6 +706,7 @@ async fn has_interactive_challenge_id_sqlite(args: &args::Args, hash: &str) -> R
     }
 }
 
+#[cfg(feature = "msql")]
 async fn set_challenge_factor_mysql(
     depot: &Depot,
     ip: &str,
@@ -693,6 +735,7 @@ async fn set_challenge_factor_mysql(
     Ok(())
 }
 
+#[cfg(feature = "msql")]
 async fn set_interactive_challenge_msql(
     depot: &Depot,
     ip: &str,
@@ -728,6 +771,7 @@ async fn set_interactive_challenge_msql(
     Ok(())
 }
 
+#[cfg(feature = "sqlite")]
 async fn set_challenge_factor_sqlite(
     args: &args::Args,
     ip: &str,
@@ -745,6 +789,7 @@ async fn set_challenge_factor_sqlite(
     Ok(())
 }
 
+#[cfg(feature = "sqlite")]
 async fn set_interactive_challenge_sqlite(
     args: &args::Args,
     ip: &str,
@@ -787,9 +832,21 @@ async fn set_up_factors_challenge(
     let seq: u64;
 
     if args.mysql_has_priority {
-        seq = get_next_seq_mysql(depot).await?;
+        #[cfg(feature = "msql")]
+        {
+            seq = get_next_seq_mysql(depot).await?;
+        }
+
+        #[cfg(not(feature = "msql"))]
+        panic!(r#"msql used but feature "msql" not enabled!"#);
     } else {
-        seq = get_next_seq_sqlite(args).await?;
+        #[cfg(feature = "sqlite")]
+        {
+            seq = get_next_seq_sqlite(args).await?;
+        }
+
+        #[cfg(not(feature = "sqlite"))]
+        panic!(r#"sqlite used but feature "sqlite" not enabled!"#);
     }
 
     loop {
@@ -804,19 +861,37 @@ async fn set_up_factors_challenge(
         hash = hasher.to_string();
 
         if args.mysql_has_priority {
+            #[cfg(feature = "msql")]
             if has_challenge_factor_id_mysql(depot, &hash).await? {
                 continue;
             }
-        } else if has_challenge_factor_id_sqlite(args, &hash).await? {
-            continue;
+
+            #[cfg(not(feature = "msql"))]
+            panic!(r#"msql used but feature "msql" not enabled!"#);
+        } else {
+            #[cfg(feature = "sqlite")]
+            if has_challenge_factor_id_sqlite(args, &hash).await? {
+                continue;
+            }
+
+            #[cfg(not(feature = "sqlite"))]
+            panic!(r#"sqlite used but feature "sqlite" not enabled!"#);
         }
 
         let factors_hash = blake3::hash(factors.as_bytes()).to_string();
 
         if args.mysql_has_priority {
+            #[cfg(feature = "msql")]
             set_challenge_factor_mysql(depot, ip, &hash, port, &factors_hash).await?;
+
+            #[cfg(not(feature = "msql"))]
+            panic!(r#"msql used but feature "msql" not enabled!"#);
         } else {
+            #[cfg(feature = "sqlite")]
             set_challenge_factor_sqlite(args, ip, &hash, port, &factors_hash).await?;
+
+            #[cfg(not(feature = "sqlite"))]
+            panic!(r#"sqlite used but feature "sqlite" not enabled!"#);
         }
         break;
     }
@@ -839,9 +914,21 @@ async fn set_up_interactive_challenge(
     let seq: u64;
 
     if args.mysql_has_priority {
-        seq = get_next_seq_mysql(depot).await?;
+        #[cfg(feature = "msql")]
+        {
+            seq = get_next_seq_mysql(depot).await?;
+        }
+
+        #[cfg(not(feature = "msql"))]
+        panic!(r#"msql used but feature "msql" not enabled!"#);
     } else {
-        seq = get_next_seq_sqlite(args).await?;
+        #[cfg(feature = "sqlite")]
+        {
+            seq = get_next_seq_sqlite(args).await?;
+        }
+
+        #[cfg(not(feature = "sqlite"))]
+        panic!(r#"sqlite used but feature "sqlite" not enabled!"#);
     }
 
     let mut challenge_html: String = String::new();
@@ -900,17 +987,28 @@ async fn set_up_interactive_challenge(
         hash = hasher.to_string();
 
         if args.mysql_has_priority {
+            #[cfg(feature = "msql")]
             if has_interactive_challenge_id_msql(depot, &hash).await? {
                 continue;
             }
-        } else if has_interactive_challenge_id_sqlite(args, &hash).await? {
-            continue;
+
+            #[cfg(not(feature = "msql"))]
+            panic!(r#"msql used but feature "msql" not enabled!"#);
+        } else {
+            #[cfg(feature = "sqlite")]
+            if has_interactive_challenge_id_sqlite(args, &hash).await? {
+                continue;
+            }
+
+            #[cfg(not(feature = "sqlite"))]
+            panic!(r#"sqlite used but feature "sqlite" not enabled!"#);
         }
 
         let answer_hash = blake3::hash(answer.as_bytes()).to_string();
 
         if uses_rest {
             if args.mysql_has_priority {
+                #[cfg(feature = "msql")]
                 set_interactive_challenge_msql(
                     depot,
                     ip,
@@ -920,7 +1018,11 @@ async fn set_up_interactive_challenge(
                     Some(&req.uri().to_string()),
                 )
                 .await?;
+
+                #[cfg(not(feature = "msql"))]
+                panic!(r#"msql used but feature "msql" not enabled!"#);
             } else {
+                #[cfg(feature = "sqlite")]
                 set_interactive_challenge_sqlite(
                     args,
                     ip,
@@ -930,12 +1032,23 @@ async fn set_up_interactive_challenge(
                     Some(&req.uri().to_string()),
                 )
                 .await?;
+
+                #[cfg(not(feature = "sqlite"))]
+                panic!(r#"sqlite used but feature "sqlite" not enabled!"#);
             }
         } else {
             if args.mysql_has_priority {
+                #[cfg(feature = "msql")]
                 set_interactive_challenge_msql(depot, ip, &hash, port, &answer_hash, None).await?;
+
+                #[cfg(not(feature = "msql"))]
+                panic!(r#"msql used but feature "msql" not enabled!"#);
             } else {
+                #[cfg(feature = "sqlite")]
                 set_interactive_challenge_sqlite(args, ip, &hash, port, &answer_hash, None).await?;
+
+                #[cfg(not(feature = "sqlite"))]
+                panic!(r#"sqlite used but feature "sqlite" not enabled!"#);
             }
         }
         break;
@@ -966,6 +1079,7 @@ fn get_mapped_port_to_dest(args: &args::Args, req: &Request) -> Result<String, E
         .map(|s| s.to_owned())
 }
 
+#[cfg(feature = "msql")]
 async fn challenge_port_mysql(depot: &Depot, id: &str) -> Result<u16, Error> {
     let mut port: Option<u16> = None;
     let args: &args::Args = depot.get_typed().unwrap();
@@ -1004,6 +1118,7 @@ async fn challenge_port_mysql(depot: &Depot, id: &str) -> Result<u16, Error> {
     port.ok_or(Error::as_str("gen challenge, failed to get port"))
 }
 
+#[cfg(feature = "sqlite")]
 async fn challenge_port_sqlite(args: &args::Args, id: &str) -> Result<u16, Error> {
     let conn = Connection::open(&args.sqlite_db_file)?;
 
@@ -1035,9 +1150,21 @@ async fn factors_js_fn(
     #[allow(unused_assignments)]
     let mut port: Result<u16, Error> = Err(Error::as_str("port uninitialized"));
     if args.mysql_has_priority {
-        port = challenge_port_mysql(depot, &id).await;
+        #[cfg(feature = "msql")]
+        {
+            port = challenge_port_mysql(depot, &id).await;
+        }
+
+        #[cfg(not(feature = "msql"))]
+        panic!(r#"msql used but feature "msql" not enabled!"#);
     } else {
-        port = challenge_port_sqlite(args, &id).await;
+        #[cfg(feature = "sqlite")]
+        {
+            port = challenge_port_sqlite(args, &id).await;
+        }
+
+        #[cfg(not(feature = "sqlite"))]
+        panic!(r#"sqlite used but feature "sqlite" not enabled!"#);
     }
     if port.is_err() {
         eprintln!(
@@ -1068,6 +1195,7 @@ async fn factors_js_fn(
     Ok(())
 }
 
+#[cfg(feature = "msql")]
 async fn validate_client_factors_mysql(
     args: &args::Args,
     factors_response: &json_types::FactorsResponse,
@@ -1151,6 +1279,7 @@ async fn validate_client_factors_mysql(
 }
 
 /// Returns port and DEST_URL (if exists)
+#[cfg(feature = "msql")]
 async fn validate_client_interactive_msql(
     args: &args::Args,
     interactive_response: &json_types::InteractiveResponse,
@@ -1248,6 +1377,7 @@ async fn validate_client_interactive_msql(
     }
 }
 
+#[cfg(feature = "sqlite")]
 async fn validate_client_factors_sqlite(
     args: &args::Args,
     factors_response: &json_types::FactorsResponse,
@@ -1282,6 +1412,7 @@ async fn validate_client_factors_sqlite(
     }
 }
 
+#[cfg(feature = "sqlite")]
 async fn validate_client_interactive_sqlite(
     args: &args::Args,
     interactive_response: &json_types::InteractiveResponse,
@@ -1336,6 +1467,7 @@ async fn validate_client_interactive_sqlite(
     }
 }
 
+#[cfg(feature = "msql")]
 async fn client_has_interactive_challenge_msql(
     args: &args::Args,
     ip: &str,
@@ -1364,6 +1496,7 @@ async fn client_has_interactive_challenge_msql(
     }
 }
 
+#[cfg(feature = "sqlite")]
 async fn client_has_interactive_challenge_sqlite(
     args: &args::Args,
     ip: &str,
@@ -1387,17 +1520,27 @@ async fn api_fn(depot: &Depot, req: &mut Request, res: &mut Response) -> salvo::
 
     // Check if timeout
     if args.mysql_has_priority {
+        #[cfg(feature = "msql")]
         if is_timeout_msql(args, &client_info_ret.addr).await? {
             res.body("Timeout")
                 .add_header("content-type", "text/plain", true)?
                 .status_code(StatusCode::FORBIDDEN);
             return Ok(());
         }
-    } else if is_timeout_sqlite(args, &client_info_ret.addr).await? {
-        res.body("Timeout")
-            .add_header("content-type", "text/plain", true)?
-            .status_code(StatusCode::FORBIDDEN);
-        return Ok(());
+
+        #[cfg(not(feature = "msql"))]
+        panic!(r#"msql used but feature "msql" not enabled!"#);
+    } else {
+        #[cfg(feature = "sqlite")]
+        if is_timeout_sqlite(args, &client_info_ret.addr).await? {
+            res.body("Timeout")
+                .add_header("content-type", "text/plain", true)?
+                .status_code(StatusCode::FORBIDDEN);
+            return Ok(());
+        }
+
+        #[cfg(not(feature = "sqlite"))]
+        panic!(r#"sqlite used but feature "sqlite" not enabled!"#);
     }
 
     let factors_response_ret: Result<json_types::FactorsResponse, _> = req
@@ -1416,12 +1559,25 @@ async fn api_fn(depot: &Depot, req: &mut Request, res: &mut Response) -> salvo::
         #[allow(unused_assignments)]
         let mut validate_result: Result<u16, Error> = Err(Error::as_str("Invalid state"));
         if args.mysql_has_priority {
-            validate_result =
-                validate_client_factors_mysql(args, &factors_response, &client_info_ret.addr).await;
+            #[cfg(feature = "msql")]
+            {
+                validate_result =
+                    validate_client_factors_mysql(args, &factors_response, &client_info_ret.addr)
+                        .await;
+            }
+
+            #[cfg(not(feature = "msql"))]
+            panic!(r#"msql used but feature "msql" not enabled!"#);
         } else {
-            validate_result =
-                validate_client_factors_sqlite(args, &factors_response, &client_info_ret.addr)
-                    .await;
+            #[cfg(feature = "sqlite")]
+            {
+                validate_result =
+                    validate_client_factors_sqlite(args, &factors_response, &client_info_ret.addr)
+                        .await;
+            }
+
+            #[cfg(not(feature = "sqlite"))]
+            panic!(r#"sqlite used but feature "sqlite" not enabled!"#);
         }
 
         if let Ok(port) = validate_result {
@@ -1435,15 +1591,27 @@ async fn api_fn(depot: &Depot, req: &mut Request, res: &mut Response) -> salvo::
                 .add_header("content-type", "text/plain", true)?
                 .status_code(StatusCode::OK);
             if args.mysql_has_priority {
-                let ret = remove_failures_msql(args, &client_info_ret.addr).await;
-                if let Err(e) = ret {
-                    eprintln!("ERROR: remove_failures_msql failed: {}", e);
+                #[cfg(feature = "msql")]
+                {
+                    let ret = remove_failures_msql(args, &client_info_ret.addr).await;
+                    if let Err(e) = ret {
+                        eprintln!("ERROR: remove_failures_msql failed: {}", e);
+                    }
                 }
+
+                #[cfg(not(feature = "msql"))]
+                panic!(r#"msql used but feature "msql" not enabled!"#);
             } else {
-                let ret = remove_failures_sqlite(args, &client_info_ret.addr).await;
-                if let Err(e) = ret {
-                    eprintln!("ERROR: remove_failures_sqlite failed: {}", e);
+                #[cfg(feature = "sqlite")]
+                {
+                    let ret = remove_failures_sqlite(args, &client_info_ret.addr).await;
+                    if let Err(e) = ret {
+                        eprintln!("ERROR: remove_failures_sqlite failed: {}", e);
+                    }
                 }
+
+                #[cfg(not(feature = "sqlite"))]
+                panic!(r#"sqlite used but feature "sqlite" not enabled!"#);
             }
         } else {
             eprintln!(
@@ -1456,27 +1624,39 @@ async fn api_fn(depot: &Depot, req: &mut Request, res: &mut Response) -> salvo::
                 .add_header("content-type", "text/plain", true)?
                 .status_code(StatusCode::BAD_REQUEST);
             if args.mysql_has_priority {
-                let ret = on_failure_msql(args, &client_info_ret.addr).await;
-                match ret {
-                    Ok(true) => {
-                        eprintln!("{} timed out", client_info_ret.addr);
-                    }
-                    Ok(false) => (),
-                    Err(e) => {
-                        eprintln!("ERROR: on_failure_msql failed: {}", e);
+                #[cfg(feature = "msql")]
+                {
+                    let ret = on_failure_msql(args, &client_info_ret.addr).await;
+                    match ret {
+                        Ok(true) => {
+                            eprintln!("{} timed out", client_info_ret.addr);
+                        }
+                        Ok(false) => (),
+                        Err(e) => {
+                            eprintln!("ERROR: on_failure_msql failed: {}", e);
+                        }
                     }
                 }
+
+                #[cfg(not(feature = "msql"))]
+                panic!(r#"msql used but feature "msql" not enabled!"#);
             } else {
-                let ret = on_failure_sqlite(args, &client_info_ret.addr).await;
-                match ret {
-                    Ok(true) => {
-                        eprintln!("{} timed out", client_info_ret.addr);
-                    }
-                    Ok(false) => (),
-                    Err(e) => {
-                        eprintln!("ERROR: on_failure_sqlite failed: {}", e);
+                #[cfg(feature = "sqlite")]
+                {
+                    let ret = on_failure_sqlite(args, &client_info_ret.addr).await;
+                    match ret {
+                        Ok(true) => {
+                            eprintln!("{} timed out", client_info_ret.addr);
+                        }
+                        Ok(false) => (),
+                        Err(e) => {
+                            eprintln!("ERROR: on_failure_sqlite failed: {}", e);
+                        }
                     }
                 }
+
+                #[cfg(not(feature = "sqlite"))]
+                panic!(r#"sqlite used but feature "sqlite" not enabled!"#);
             }
         }
     } else if let Ok(interactive_response) = interactive_response_ret
@@ -1486,19 +1666,31 @@ async fn api_fn(depot: &Depot, req: &mut Request, res: &mut Response) -> salvo::
         let mut validate_result: Result<(u16, Option<String>), Error> =
             Err(Error::as_str("Invalid state"));
         if args.mysql_has_priority {
-            validate_result = validate_client_interactive_msql(
-                args,
-                &interactive_response,
-                &client_info_ret.addr,
-            )
-            .await;
+            #[cfg(feature = "msql")]
+            {
+                validate_result = validate_client_interactive_msql(
+                    args,
+                    &interactive_response,
+                    &client_info_ret.addr,
+                )
+                .await;
+            }
+
+            #[cfg(not(feature = "msql"))]
+            panic!(r#"msql used but feature "msql" not enabled!"#);
         } else {
-            validate_result = validate_client_interactive_sqlite(
-                args,
-                &interactive_response,
-                &client_info_ret.addr,
-            )
-            .await;
+            #[cfg(feature = "sqlite")]
+            {
+                validate_result = validate_client_interactive_sqlite(
+                    args,
+                    &interactive_response,
+                    &client_info_ret.addr,
+                )
+                .await;
+            }
+
+            #[cfg(not(feature = "sqlite"))]
+            panic!(r#"sqlite used but feature "sqlite" not enabled!"#);
         }
 
         if let Ok((port, _)) = validate_result {
@@ -1512,15 +1704,27 @@ async fn api_fn(depot: &Depot, req: &mut Request, res: &mut Response) -> salvo::
                 .add_header("content-type", "text/plain", true)?
                 .status_code(StatusCode::OK);
             if args.mysql_has_priority {
-                let ret = remove_failures_msql(args, &client_info_ret.addr).await;
-                if let Err(e) = ret {
-                    eprintln!("ERROR: remove_failures_msql failed: {}", e);
+                #[cfg(feature = "msql")]
+                {
+                    let ret = remove_failures_msql(args, &client_info_ret.addr).await;
+                    if let Err(e) = ret {
+                        eprintln!("ERROR: remove_failures_msql failed: {}", e);
+                    }
                 }
+
+                #[cfg(not(feature = "msql"))]
+                panic!(r#"msql used but feature "msql" not enabled!"#);
             } else {
-                let ret = remove_failures_sqlite(args, &client_info_ret.addr).await;
-                if let Err(e) = ret {
-                    eprintln!("ERROR: remove_failures_sqlite failed: {}", e);
+                #[cfg(feature = "sqlite")]
+                {
+                    let ret = remove_failures_sqlite(args, &client_info_ret.addr).await;
+                    if let Err(e) = ret {
+                        eprintln!("ERROR: remove_failures_sqlite failed: {}", e);
+                    }
                 }
+
+                #[cfg(not(feature = "sqlite"))]
+                panic!(r#"sqlite used but feature "sqlite" not enabled!"#);
             }
         } else {
             eprintln!(
@@ -1533,6 +1737,49 @@ async fn api_fn(depot: &Depot, req: &mut Request, res: &mut Response) -> salvo::
                 .add_header("content-type", "text/plain", true)?
                 .status_code(StatusCode::BAD_REQUEST);
             if args.mysql_has_priority {
+                #[cfg(feature = "msql")]
+                {
+                    let ret = on_failure_msql(args, &client_info_ret.addr).await;
+                    match ret {
+                        Ok(true) => {
+                            eprintln!("{} timed out", client_info_ret.addr);
+                        }
+                        Ok(false) => (),
+                        Err(e) => {
+                            eprintln!("ERROR: on_failure_msql failed: {}", e);
+                        }
+                    }
+                }
+
+                #[cfg(not(feature = "msql"))]
+                panic!(r#"msql used but feature "msql" not enabled!"#);
+            } else {
+                #[cfg(feature = "sqlite")]
+                {
+                    let ret = on_failure_sqlite(args, &client_info_ret.addr).await;
+                    match ret {
+                        Ok(true) => {
+                            eprintln!("{} timed out", client_info_ret.addr);
+                        }
+                        Ok(false) => (),
+                        Err(e) => {
+                            eprintln!("ERROR: on_failure_sqlite failed: {}", e);
+                        }
+                    }
+                }
+
+                #[cfg(not(feature = "sqlite"))]
+                panic!(r#"sqlite used but feature "sqlite" not enabled!"#);
+            }
+        }
+    } else {
+        eprintln!("WARNING Invalid json from {}", client_info_ret.addr);
+        res.body("Incorrect")
+            .add_header("content-type", "text/plain", true)?
+            .status_code(StatusCode::BAD_REQUEST);
+        if args.mysql_has_priority {
+            #[cfg(feature = "msql")]
+            {
                 let ret = on_failure_msql(args, &client_info_ret.addr).await;
                 match ret {
                     Ok(true) => {
@@ -1543,7 +1790,13 @@ async fn api_fn(depot: &Depot, req: &mut Request, res: &mut Response) -> salvo::
                         eprintln!("ERROR: on_failure_msql failed: {}", e);
                     }
                 }
-            } else {
+            }
+
+            #[cfg(not(feature = "msql"))]
+            panic!(r#"msql used but feature "msql" not enabled!"#);
+        } else {
+            #[cfg(feature = "sqlite")]
+            {
                 let ret = on_failure_sqlite(args, &client_info_ret.addr).await;
                 match ret {
                     Ok(true) => {
@@ -1555,40 +1808,16 @@ async fn api_fn(depot: &Depot, req: &mut Request, res: &mut Response) -> salvo::
                     }
                 }
             }
-        }
-    } else {
-        eprintln!("WARNING Invalid json from {}", client_info_ret.addr);
-        res.body("Incorrect")
-            .add_header("content-type", "text/plain", true)?
-            .status_code(StatusCode::BAD_REQUEST);
-        if args.mysql_has_priority {
-            let ret = on_failure_msql(args, &client_info_ret.addr).await;
-            match ret {
-                Ok(true) => {
-                    eprintln!("{} timed out", client_info_ret.addr);
-                }
-                Ok(false) => (),
-                Err(e) => {
-                    eprintln!("ERROR: on_failure_msql failed: {}", e);
-                }
-            }
-        } else {
-            let ret = on_failure_sqlite(args, &client_info_ret.addr).await;
-            match ret {
-                Ok(true) => {
-                    eprintln!("{} timed out", client_info_ret.addr);
-                }
-                Ok(false) => (),
-                Err(e) => {
-                    eprintln!("ERROR: on_failure_sqlite failed: {}", e);
-                }
-            }
+
+            #[cfg(not(feature = "sqlite"))]
+            panic!(r#"sqlite used but feature "sqlite" not enabled!"#);
         }
     }
 
     Ok(())
 }
 
+#[cfg(feature = "msql")]
 async fn check_is_allowed_mysql(args: &args::Args, addr: &str, port: u16) -> Result<bool, Error> {
     let conn: Arc<Mutex<MSQLWrapper>> = Arc::new(Mutex::new(get_mysql_db_conn(args).await?));
 
@@ -1613,6 +1842,7 @@ async fn check_is_allowed_mysql(args: &args::Args, addr: &str, port: u16) -> Res
     }
 }
 
+#[cfg(feature = "sqlite")]
 async fn check_is_allowed_sqlite(args: &args::Args, addr: &str, port: u16) -> Result<bool, Error> {
     let conn = Connection::open(&args.sqlite_db_file)?;
 
@@ -1625,6 +1855,7 @@ async fn check_is_allowed_sqlite(args: &args::Args, addr: &str, port: u16) -> Re
     Ok(is_allowed)
 }
 
+#[cfg(feature = "msql")]
 async fn init_id_to_port_mysql(args: &args::Args, port: u16) -> Result<String, Error> {
     let mut hash: String;
     let conn: Arc<Mutex<MSQLWrapper>> = Arc::new(Mutex::new(get_mysql_db_conn(args).await?));
@@ -1678,6 +1909,7 @@ async fn init_id_to_port_mysql(args: &args::Args, port: u16) -> Result<String, E
     Ok(hash)
 }
 
+#[cfg(feature = "sqlite")]
 async fn init_id_to_port_sqlite(args: &args::Args, port: u16) -> Result<String, Error> {
     let mut hash: String;
 
@@ -1711,6 +1943,7 @@ async fn init_id_to_port_sqlite(args: &args::Args, port: u16) -> Result<String, 
     Ok(hash)
 }
 
+#[cfg(feature = "msql")]
 async fn is_timeout_msql(args: &args::Args, ip: &str) -> Result<bool, Error> {
     let conn: Arc<Mutex<MSQLWrapper>> = Arc::new(Mutex::new(get_mysql_db_conn(args).await?));
 
@@ -1738,6 +1971,7 @@ async fn is_timeout_msql(args: &args::Args, ip: &str) -> Result<bool, Error> {
     }
 }
 
+#[cfg(feature = "msql")]
 async fn on_failure_msql(args: &args::Args, ip: &str) -> Result<bool, Error> {
     let mut timed_out = false;
 
@@ -1790,6 +2024,7 @@ async fn on_failure_msql(args: &args::Args, ip: &str) -> Result<bool, Error> {
     Ok(timed_out)
 }
 
+#[cfg(feature = "msql")]
 async fn remove_failures_msql(args: &args::Args, ip: &str) -> Result<(), Error> {
     let conn: Arc<Mutex<MSQLWrapper>> = Arc::new(Mutex::new(get_mysql_db_conn(args).await?));
 
@@ -1803,6 +2038,7 @@ async fn remove_failures_msql(args: &args::Args, ip: &str) -> Result<(), Error> 
     Ok(())
 }
 
+#[cfg(feature = "sqlite")]
 async fn is_timeout_sqlite(args: &args::Args, ip: &str) -> Result<bool, Error> {
     let conn = Connection::open(&args.sqlite_db_file)?;
 
@@ -1813,6 +2049,7 @@ async fn is_timeout_sqlite(args: &args::Args, ip: &str) -> Result<bool, Error> {
     Ok(ret.is_ok())
 }
 
+#[cfg(feature = "sqlite")]
 async fn on_failure_sqlite(args: &args::Args, ip: &str) -> Result<bool, Error> {
     let mut timed_out = false;
 
@@ -1845,6 +2082,7 @@ async fn on_failure_sqlite(args: &args::Args, ip: &str) -> Result<bool, Error> {
     Ok(timed_out)
 }
 
+#[cfg(feature = "sqlite")]
 async fn remove_failures_sqlite(args: &args::Args, ip: &str) -> Result<(), Error> {
     let conn = Connection::open(&args.sqlite_db_file)?;
 
@@ -1884,15 +2122,27 @@ async fn handler_fn(depot: &Depot, req: &mut Request, res: &mut Response) -> sal
     )?;
     if !is_allowed {
         if args.mysql_has_priority {
-            is_allowed = check_is_allowed_mysql(args, &client_info_ret.addr, port).await?;
-            if is_allowed {
-                cached_allow.add_allowed(&req.remote_addr().to_string())?;
+            #[cfg(feature = "msql")]
+            {
+                is_allowed = check_is_allowed_mysql(args, &client_info_ret.addr, port).await?;
+                if is_allowed {
+                    cached_allow.add_allowed(&req.remote_addr().to_string())?;
+                }
             }
+
+            #[cfg(not(feature = "msql"))]
+            panic!(r#"msql used but feature "msql" not enabled!"#);
         } else {
-            is_allowed = check_is_allowed_sqlite(args, &client_info_ret.addr, port).await?;
-            if is_allowed {
-                cached_allow.add_allowed(&req.remote_addr().to_string())?;
+            #[cfg(feature = "sqlite")]
+            {
+                is_allowed = check_is_allowed_sqlite(args, &client_info_ret.addr, port).await?;
+                if is_allowed {
+                    cached_allow.add_allowed(&req.remote_addr().to_string())?;
+                }
             }
+
+            #[cfg(not(feature = "sqlite"))]
+            panic!(r#"sqlite used but feature "sqlite" not enabled!"#);
         }
     }
 
@@ -1900,17 +2150,27 @@ async fn handler_fn(depot: &Depot, req: &mut Request, res: &mut Response) -> sal
     if !is_allowed {
         // Check if timed out.
         if args.mysql_has_priority {
+            #[cfg(feature = "msql")]
             if is_timeout_msql(args, &client_info_ret.addr).await? {
                 res.status_code(StatusCode::FORBIDDEN)
                     .body("403 Forbidden: Timed out")
                     .add_header("content-type", "text/plain", true)?;
                 return Ok(());
             }
-        } else if is_timeout_sqlite(args, &client_info_ret.addr).await? {
-            res.status_code(StatusCode::FORBIDDEN)
-                .body("403 Forbidden: Timed out")
-                .add_header("content-type", "text/plain", true)?;
-            return Ok(());
+
+            #[cfg(not(feature = "msql"))]
+            panic!(r#"msql used but feature "msql" not enabled!"#);
+        } else {
+            #[cfg(feature = "sqlite")]
+            if is_timeout_sqlite(args, &client_info_ret.addr).await? {
+                res.status_code(StatusCode::FORBIDDEN)
+                    .body("403 Forbidden: Timed out")
+                    .add_header("content-type", "text/plain", true)?;
+                return Ok(());
+            }
+
+            #[cfg(not(feature = "sqlite"))]
+            panic!(r#"sqlite used but feature "sqlite" not enabled!"#);
         }
     }
 
@@ -1984,25 +2244,39 @@ async fn handler_fn(depot: &Depot, req: &mut Request, res: &mut Response) -> sal
         let mut rand_type = args::ChallengeType::get_random();
 
         if args.mysql_has_priority {
-            let count_ret =
-                client_has_interactive_challenge_msql(args, &client_info_ret.addr, port).await?;
-            if count_ret >= args.max_interactive_challenges {
-                res.body("400 Bad Request: Too Many Challenges For Client, Try Again Later")
-                    .status_code(StatusCode::BAD_REQUEST);
-                return Ok(());
-            } else if count_ret != 0 {
-                rand_type = Ok(args::ChallengeType::Interactive);
+            #[cfg(feature = "msql")]
+            {
+                let count_ret =
+                    client_has_interactive_challenge_msql(args, &client_info_ret.addr, port)
+                        .await?;
+                if count_ret >= args.max_interactive_challenges {
+                    res.body("400 Bad Request: Too Many Challenges For Client, Try Again Later")
+                        .status_code(StatusCode::BAD_REQUEST);
+                    return Ok(());
+                } else if count_ret != 0 {
+                    rand_type = Ok(args::ChallengeType::Interactive);
+                }
             }
+
+            #[cfg(not(feature = "msql"))]
+            panic!(r#"msql used but feature "msql" not enabled!"#);
         } else {
-            let count_ret =
-                client_has_interactive_challenge_sqlite(args, &client_info_ret.addr, port).await?;
-            if count_ret >= args.max_interactive_challenges {
-                res.body("400 Bad Request: Too Many Challenges For Client, Try Again Later")
-                    .status_code(StatusCode::BAD_REQUEST);
-                return Ok(());
-            } else if count_ret != 0 {
-                rand_type = Ok(args::ChallengeType::Interactive);
+            #[cfg(feature = "sqlite")]
+            {
+                let count_ret =
+                    client_has_interactive_challenge_sqlite(args, &client_info_ret.addr, port)
+                        .await?;
+                if count_ret >= args.max_interactive_challenges {
+                    res.body("400 Bad Request: Too Many Challenges For Client, Try Again Later")
+                        .status_code(StatusCode::BAD_REQUEST);
+                    return Ok(());
+                } else if count_ret != 0 {
+                    rand_type = Ok(args::ChallengeType::Interactive);
+                }
             }
+
+            #[cfg(not(feature = "sqlite"))]
+            panic!(r#"sqlite used but feature "sqlite" not enabled!"#);
         }
 
         let mut html: String = String::new();
@@ -2013,10 +2287,22 @@ async fn handler_fn(depot: &Depot, req: &mut Request, res: &mut Response) -> sal
         }
         match rand_type {
             Ok(args::ChallengeType::Factors) => {
-                let hash_ret = if args.mysql_has_priority {
-                    init_id_to_port_mysql(args, port).await
+                let hash_ret: Result<String, Error> = if args.mysql_has_priority {
+                    #[cfg(feature = "msql")]
+                    {
+                        init_id_to_port_mysql(args, port).await
+                    }
+
+                    #[cfg(not(feature = "msql"))]
+                    panic!(r#"msql used but feature "msql" not enabled!"#);
                 } else {
-                    init_id_to_port_sqlite(args, port).await
+                    #[cfg(feature = "sqlite")]
+                    {
+                        init_id_to_port_sqlite(args, port).await
+                    }
+
+                    #[cfg(not(feature = "sqlite"))]
+                    panic!(r#"sqlite used but feature "sqlite" not enabled!"#);
                 };
 
                 if let Err(e) = hash_ret {
@@ -2027,7 +2313,7 @@ async fn handler_fn(depot: &Depot, req: &mut Request, res: &mut Response) -> sal
                     return Ok(());
                 }
 
-                let hash = hash_ret.unwrap();
+                let hash: String = hash_ret.unwrap();
 
                 html.push_str(constants::HTML_BODY_FACTORS);
                 html = html.replacen(
@@ -2101,17 +2387,27 @@ async fn handle_rest_interactive_challenge(
 
     // Check if timeout
     if args.mysql_has_priority {
+        #[cfg(feature = "msql")]
         if is_timeout_msql(args, &client_info_ret.addr).await? {
             res.body("Timeout")
                 .add_header("content-type", "text/plain", true)?
                 .status_code(StatusCode::FORBIDDEN);
             return Ok(());
         }
-    } else if is_timeout_sqlite(args, &client_info_ret.addr).await? {
-        res.body("Timeout")
-            .add_header("content-type", "text/plain", true)?
-            .status_code(StatusCode::FORBIDDEN);
-        return Ok(());
+
+        #[cfg(not(feature = "msql"))]
+        panic!(r#"msql used but feature "msql" not enabled!"#);
+    } else {
+        #[cfg(feature = "sqlite")]
+        if is_timeout_sqlite(args, &client_info_ret.addr).await? {
+            res.body("Timeout")
+                .add_header("content-type", "text/plain", true)?
+                .status_code(StatusCode::FORBIDDEN);
+            return Ok(());
+        }
+
+        #[cfg(not(feature = "sqlite"))]
+        panic!(r#"sqlite used but feature "sqlite" not enabled!"#);
     }
 
     let form: form::RestForm = req.parse_form().await?;
@@ -2120,11 +2416,25 @@ async fn handle_rest_interactive_challenge(
     let mut validate_result: Result<(u16, Option<String>), Error> =
         Err(Error::as_str("Invalid state"));
     if args.mysql_has_priority {
-        validate_result =
-            validate_client_interactive_msql(args, &(&form).into(), &client_info_ret.addr).await;
+        #[cfg(feature = "msql")]
+        {
+            validate_result =
+                validate_client_interactive_msql(args, &(&form).into(), &client_info_ret.addr)
+                    .await;
+        }
+
+        #[cfg(not(feature = "msql"))]
+        panic!(r#"msql used but feature "msql" not enabled!"#);
     } else {
-        validate_result =
-            validate_client_interactive_sqlite(args, &(&form).into(), &client_info_ret.addr).await;
+        #[cfg(feature = "sqlite")]
+        {
+            validate_result =
+                validate_client_interactive_sqlite(args, &(&form).into(), &client_info_ret.addr)
+                    .await;
+        }
+
+        #[cfg(not(feature = "sqlite"))]
+        panic!(r#"sqlite used but feature "sqlite" not enabled!"#);
     }
 
     if let Ok((port, url)) = validate_result {
@@ -2148,15 +2458,27 @@ async fn handle_rest_interactive_challenge(
                 .add_header("content-type", "text/plain", true)?;
         }
         if args.mysql_has_priority {
-            let ret = remove_failures_msql(args, &client_info_ret.addr).await;
-            if let Err(e) = ret {
-                eprintln!("ERROR: remove_failures_msql failed: {}", e);
+            #[cfg(feature = "msql")]
+            {
+                let ret = remove_failures_msql(args, &client_info_ret.addr).await;
+                if let Err(e) = ret {
+                    eprintln!("ERROR: remove_failures_msql failed: {}", e);
+                }
             }
+
+            #[cfg(not(feature = "msql"))]
+            panic!(r#"msql used but feature "msql" not enabled!"#);
         } else {
-            let ret = remove_failures_sqlite(args, &client_info_ret.addr).await;
-            if let Err(e) = ret {
-                eprintln!("ERROR: remove_failures_sqlite failed: {}", e);
+            #[cfg(feature = "sqlite")]
+            {
+                let ret = remove_failures_sqlite(args, &client_info_ret.addr).await;
+                if let Err(e) = ret {
+                    eprintln!("ERROR: remove_failures_sqlite failed: {}", e);
+                }
             }
+
+            #[cfg(not(feature = "sqlite"))]
+            panic!(r#"sqlite used but feature "sqlite" not enabled!"#);
         }
     } else {
         eprintln!(
@@ -2169,27 +2491,39 @@ async fn handle_rest_interactive_challenge(
             .add_header("content-type", "text/plain", true)?
             .status_code(StatusCode::BAD_REQUEST);
         if args.mysql_has_priority {
-            let ret = on_failure_msql(args, &client_info_ret.addr).await;
-            match ret {
-                Ok(true) => {
-                    eprintln!("{} timed out", client_info_ret.addr);
-                }
-                Ok(false) => (),
-                Err(e) => {
-                    eprintln!("ERROR: on_failure_msql failed: {}", e);
+            #[cfg(feature = "msql")]
+            {
+                let ret = on_failure_msql(args, &client_info_ret.addr).await;
+                match ret {
+                    Ok(true) => {
+                        eprintln!("{} timed out", client_info_ret.addr);
+                    }
+                    Ok(false) => (),
+                    Err(e) => {
+                        eprintln!("ERROR: on_failure_msql failed: {}", e);
+                    }
                 }
             }
+
+            #[cfg(not(feature = "msql"))]
+            panic!(r#"msql used but feature "msql" not enabled!"#);
         } else {
-            let ret = on_failure_sqlite(args, &client_info_ret.addr).await;
-            match ret {
-                Ok(true) => {
-                    eprintln!("{} timed out", client_info_ret.addr);
-                }
-                Ok(false) => (),
-                Err(e) => {
-                    eprintln!("ERROR: on_failure_sqlite failed: {}", e);
+            #[cfg(feature = "sqlite")]
+            {
+                let ret = on_failure_sqlite(args, &client_info_ret.addr).await;
+                match ret {
+                    Ok(true) => {
+                        eprintln!("{} timed out", client_info_ret.addr);
+                    }
+                    Ok(false) => (),
+                    Err(e) => {
+                        eprintln!("ERROR: on_failure_sqlite failed: {}", e);
+                    }
                 }
             }
+
+            #[cfg(not(feature = "sqlite"))]
+            panic!(r#"sqlite used but feature "sqlite" not enabled!"#);
         }
     }
 
@@ -2284,100 +2618,114 @@ async fn main() {
             eprintln!("Cleanup async task woke...");
 
             #[allow(clippy::never_loop)]
+            #[allow(unused_labels)]
             'msql_loop: loop {
                 if parsed_args_clone.mysql_has_priority {
-                    let conn = get_mysql_db_conn(&parsed_args_clone).await;
-                    if let Err(e) = conn {
-                        eprintln!("WARNING: Cleanup: Failed to get db_conn: {}", e);
-                        break 'msql_loop;
+                    #[cfg(feature = "msql")]
+                    {
+                        let conn = get_mysql_db_conn(&parsed_args_clone).await;
+                        if let Err(e) = conn {
+                            eprintln!("WARNING: Cleanup: Failed to get db_conn: {}", e);
+                            break 'msql_loop;
+                        }
+                        let conn: Arc<Mutex<MSQLWrapper>> = Arc::new(Mutex::new(conn.unwrap()));
+
+                        let locked = conn.lock();
+                        if let Err(e) = locked {
+                            eprintln!("WARNING: Cleanup: Failed to lock db_conn: {}", e);
+                            break 'msql_loop;
+                        }
+                        let mut locked = locked.unwrap();
+
+                        let mut params = MSQLParamsWrapper::new();
+                        params.append_uint64(parsed_args_clone.challenge_timeout_mins);
+
+                        let query_ret = locked.query_with_params_drop("DELETE FROM RUST_CHALLENGE_FACTORS_5 WHERE TIMESTAMPDIFF(MINUTE, GEN_TIME, now()) >= ?", &params).map_err(|e| e.to_owned());
+                        if let Err(e) = query_ret {
+                            eprintln!("WARNING: Cleanup factors failed: {}", e);
+                        }
+
+                        let mut params = MSQLParamsWrapper::new();
+                        params.append_uint64(parsed_args_clone.interactive_challenge_timeout_mins);
+
+                        let query_ret = locked.query_with_params_drop("DELETE FROM RUST_INTERACTIVE_CHALLENGE_2 WHERE TIMESTAMPDIFF(MINUTE, GEN_TIME, now()) >= ?", &params).map_err(|e| e.to_owned());
+                        if let Err(e) = query_ret {
+                            eprintln!("WARNING: Cleanup interactive challenges failed: {}", e);
+                        }
+
+                        let mut params = MSQLParamsWrapper::new();
+                        params.append_uint64(parsed_args_clone.allowed_timeout_mins);
+
+                        let query_ret = locked.query_with_params_drop("DELETE FROM RUST_ALLOWED_IPS_1 WHERE TIMESTAMPDIFF(MINUTE, ON_TIME, NOW()) >= ?", &params).map_err(|e| e.to_owned());
+                        if let Err(e) = query_ret {
+                            eprintln!("WARNING: Cleanup allowed failed: {}", e);
+                        }
+
+                        let mut params = MSQLParamsWrapper::new();
+                        params.append_uint64(constants::ID_TO_PORT_TIMEOUT);
+
+                        let query_ret = locked.query_with_params_drop("DELETE FROM RUST_ID_TO_PORT_4 WHERE TIMESTAMPDIFF(MINUTE, ON_TIME, NOW()) >= ?", &params,).map_err(|e| e.to_owned());
+                        if let Err(e) = query_ret {
+                            eprintln!("WARNING: Cleanup id_to_port failed: {}", e);
+                        }
+
+                        let mut params = MSQLParamsWrapper::new();
+                        params.append_uint64(parsed_args_clone.timeout_time_mins);
+
+                        let query_ret = locked.query_with_params_drop("DELETE FROM RUST_TIMEOUT_1 WHERE TIMESTAMPDIFF(MINUTE, ON_TIME, NOW()) >= ?", &params).map_err(|e| e.to_owned());
+                        if let Err(e) = query_ret {
+                            eprintln!("WARNING: Cleanup timeout failed: {}", e);
+                        }
                     }
-                    let conn: Arc<Mutex<MSQLWrapper>> = Arc::new(Mutex::new(conn.unwrap()));
 
-                    let locked = conn.lock();
-                    if let Err(e) = locked {
-                        eprintln!("WARNING: Cleanup: Failed to lock db_conn: {}", e);
-                        break 'msql_loop;
-                    }
-                    let mut locked = locked.unwrap();
-
-                    let mut params = MSQLParamsWrapper::new();
-                    params.append_uint64(parsed_args_clone.challenge_timeout_mins);
-
-                    let query_ret = locked.query_with_params_drop("DELETE FROM RUST_CHALLENGE_FACTORS_5 WHERE TIMESTAMPDIFF(MINUTE, GEN_TIME, now()) >= ?", &params).map_err(|e| e.to_owned());
-                    if let Err(e) = query_ret {
-                        eprintln!("WARNING: Cleanup factors failed: {}", e);
-                    }
-
-                    let mut params = MSQLParamsWrapper::new();
-                    params.append_uint64(parsed_args_clone.interactive_challenge_timeout_mins);
-
-                    let query_ret = locked.query_with_params_drop("DELETE FROM RUST_INTERACTIVE_CHALLENGE_2 WHERE TIMESTAMPDIFF(MINUTE, GEN_TIME, now()) >= ?", &params).map_err(|e| e.to_owned());
-                    if let Err(e) = query_ret {
-                        eprintln!("WARNING: Cleanup interactive challenges failed: {}", e);
-                    }
-
-                    let mut params = MSQLParamsWrapper::new();
-                    params.append_uint64(parsed_args_clone.allowed_timeout_mins);
-
-                    let query_ret = locked.query_with_params_drop("DELETE FROM RUST_ALLOWED_IPS_1 WHERE TIMESTAMPDIFF(MINUTE, ON_TIME, NOW()) >= ?", &params).map_err(|e| e.to_owned());
-                    if let Err(e) = query_ret {
-                        eprintln!("WARNING: Cleanup allowed failed: {}", e);
-                    }
-
-                    let mut params = MSQLParamsWrapper::new();
-                    params.append_uint64(constants::ID_TO_PORT_TIMEOUT);
-
-                    let query_ret = locked.query_with_params_drop("DELETE FROM RUST_ID_TO_PORT_4 WHERE TIMESTAMPDIFF(MINUTE, ON_TIME, NOW()) >= ?", &params,).map_err(|e| e.to_owned());
-                    if let Err(e) = query_ret {
-                        eprintln!("WARNING: Cleanup id_to_port failed: {}", e);
-                    }
-
-                    let mut params = MSQLParamsWrapper::new();
-                    params.append_uint64(parsed_args_clone.timeout_time_mins);
-
-                    let query_ret = locked.query_with_params_drop("DELETE FROM RUST_TIMEOUT_1 WHERE TIMESTAMPDIFF(MINUTE, ON_TIME, NOW()) >= ?", &params).map_err(|e| e.to_owned());
-                    if let Err(e) = query_ret {
-                        eprintln!("WARNING: Cleanup timeout failed: {}", e);
-                    }
+                    #[cfg(not(feature = "msql"))]
+                    panic!(r#"msql used but feature "msql" not enabled!"#);
                 }
 
                 break;
             }
 
             #[allow(clippy::never_loop)]
+            #[allow(unused_labels)]
             'sqlite_loop: loop {
                 if !parsed_args_clone.mysql_has_priority {
-                    let conn = Connection::open(&parsed_args_clone.sqlite_db_file);
-                    if let Err(e) = conn {
-                        eprintln!("ERROR: Cleanup: Failed to get sqlite connection: {}", e);
-                        break 'sqlite_loop;
-                    }
-                    let conn = conn.unwrap();
+                    #[cfg(feature = "sqlite")]
+                    {
+                        let conn = Connection::open(&parsed_args_clone.sqlite_db_file);
+                        if let Err(e) = conn {
+                            eprintln!("ERROR: Cleanup: Failed to get sqlite connection: {}", e);
+                            break 'sqlite_loop;
+                        }
+                        let conn = conn.unwrap();
 
-                    let query_ret = conn.execute(&format!(r#"DELETE FROM ID_TO_PORT WHERE datetime(ON_TIME, '{} minutes') < datetime('now')"#, constants::ID_TO_PORT_TIMEOUT), ());
-                    if let Err(e) = query_ret {
-                        eprintln!("WARNING: Cleanup id_to_port failed: {}", e);
+                        let query_ret = conn.execute(&format!(r#"DELETE FROM ID_TO_PORT WHERE datetime(ON_TIME, '{} minutes') < datetime('now')"#, constants::ID_TO_PORT_TIMEOUT), ());
+                        if let Err(e) = query_ret {
+                            eprintln!("WARNING: Cleanup id_to_port failed: {}", e);
+                        }
+
+                        let query_ret = conn.execute(&format!(r#"DELETE FROM CHALLENGE_FACTOR WHERE datetime(ON_TIME, '{} minutes') < datetime('now')"#, parsed_args_clone.challenge_timeout_mins), ());
+                        if let Err(e) = query_ret {
+                            eprintln!("WARNING: Cleanup factors failed: {}", e);
+                        }
+
+                        let query_ret = conn.execute(&format!(r#"DELETE FROM INTERACTIVE_CHALLENGE_1 WHERE datetime(ON_TIME, '{} minutes') < datetime('now')"#, parsed_args_clone.interactive_challenge_timeout_mins), ());
+                        if let Err(e) = query_ret {
+                            eprintln!("WARNING: Cleanup interactive challenges failed: {}", e);
+                        }
+
+                        let query_ret = conn.execute(&format!(r#"DELETE FROM ALLOWED_IP WHERE datetime(ON_TIME, '{} minutes') < datetime('now')"#, parsed_args_clone.allowed_timeout_mins), ());
+                        if let Err(e) = query_ret {
+                            eprintln!("WARNING: Cleanup allowed failed: {}", e);
+                        }
+
+                        let query_ret = conn.execute(&format!("DELETE FROM TIMEOUT WHERE datetime(ON_TIME, '{} minutes') < datetime('now')", parsed_args_clone.timeout_time_mins), ());
+                        if let Err(e) = query_ret {
+                            eprintln!("WARNING: Cleanup timeout failed: {}", e);
+                        }
                     }
 
-                    let query_ret = conn.execute(&format!(r#"DELETE FROM CHALLENGE_FACTOR WHERE datetime(ON_TIME, '{} minutes') < datetime('now')"#, parsed_args_clone.challenge_timeout_mins), ());
-                    if let Err(e) = query_ret {
-                        eprintln!("WARNING: Cleanup factors failed: {}", e);
-                    }
-
-                    let query_ret = conn.execute(&format!(r#"DELETE FROM INTERACTIVE_CHALLENGE_1 WHERE datetime(ON_TIME, '{} minutes') < datetime('now')"#, parsed_args_clone.interactive_challenge_timeout_mins), ());
-                    if let Err(e) = query_ret {
-                        eprintln!("WARNING: Cleanup interactive challenges failed: {}", e);
-                    }
-
-                    let query_ret = conn.execute(&format!(r#"DELETE FROM ALLOWED_IP WHERE datetime(ON_TIME, '{} minutes') < datetime('now')"#, parsed_args_clone.allowed_timeout_mins), ());
-                    if let Err(e) = query_ret {
-                        eprintln!("WARNING: Cleanup allowed failed: {}", e);
-                    }
-
-                    let query_ret = conn.execute(&format!("DELETE FROM TIMEOUT WHERE datetime(ON_TIME, '{} minutes') < datetime('now')", parsed_args_clone.timeout_time_mins), ());
-                    if let Err(e) = query_ret {
-                        eprintln!("WARNING: Cleanup timeout failed: {}", e);
-                    }
+                    #[cfg(not(feature = "sqlite"))]
+                    panic!(r#"sqlite used but feature "sqlite" not enabled!"#);
                 }
 
                 break;
@@ -2409,43 +2757,22 @@ async fn main() {
         eprintln!("End of periodic cleanup allowed cache async fn.");
     });
 
-    let router = if parsed_args.mysql_has_priority {
-        //let locked_bool = Arc::new(AtomicBool::new(false));
-        Router::new()
-            .hoop(affix_state::inject(parsed_args.clone()))
-            .hoop(affix_state::inject(cached_allow.clone()))
-            //.hoop(affix_state::inject(locked_bool))
-            .hoop(affix_state::inject(client_wrapper))
-            .push(Router::new().path(&parsed_args.api_url).post(api_fn))
-            .push(
-                Router::new()
-                    .path(&parsed_args.js_factors_url)
-                    .get(factors_js_fn),
-            )
-            .push(
-                Router::new()
-                    .path(&parsed_args.rest_api_url)
-                    .post(handle_rest_interactive_challenge),
-            )
-            .push(Router::new().path("{**}").get(handler_fn).post(handler_fn))
-    } else {
-        Router::new()
-            .hoop(affix_state::inject(parsed_args.clone()))
-            .hoop(affix_state::inject(cached_allow.clone()))
-            .hoop(affix_state::inject(client_wrapper))
-            .push(Router::new().path(&parsed_args.api_url).post(api_fn))
-            .push(
-                Router::new()
-                    .path(&parsed_args.js_factors_url)
-                    .get(factors_js_fn),
-            )
-            .push(
-                Router::new()
-                    .path(&parsed_args.rest_api_url)
-                    .post(handle_rest_interactive_challenge),
-            )
-            .push(Router::new().path("{**}").get(handler_fn).post(handler_fn))
-    };
+    let router = Router::new()
+        .hoop(affix_state::inject(parsed_args.clone()))
+        .hoop(affix_state::inject(cached_allow.clone()))
+        .hoop(affix_state::inject(client_wrapper))
+        .push(Router::new().path(&parsed_args.api_url).post(api_fn))
+        .push(
+            Router::new()
+                .path(&parsed_args.js_factors_url)
+                .get(factors_js_fn),
+        )
+        .push(
+            Router::new()
+                .path(&parsed_args.rest_api_url)
+                .post(handle_rest_interactive_challenge),
+        )
+        .push(Router::new().path("{**}").get(handler_fn).post(handler_fn));
 
     if parsed_args.addr_port_strs.len() == 1 {
         let addr_port_str = parsed_args.addr_port_strs[0].clone();
