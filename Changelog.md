@@ -4,6 +4,13 @@
 
 `rust_impl/msql_ffi`: `cargo update`.
 
+`rust_impl`: Support conditional compilation. This allows the `rust_impl` to be
+built with only `sqlite` or `mysql` support. By default, both db types are
+supported. The options to use only one of either:
+
+ - `cargo build --no-default-features --features sqlite`
+ - `cargo build --no-default-features --features msql`
+
 ## Version 0.6.3
 
 `rust_impl`: Minor refactorings related to Error handling.
