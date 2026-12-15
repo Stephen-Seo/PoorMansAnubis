@@ -621,7 +621,6 @@ async fn get_next_seq_sqlite(args: &args::Args) -> Result<u64, Error> {
                 conn.execute(r#"UPDATE SEQ_ID SET ID = ?1"#, (s + 1,))?;
             }
         }
-        #[cfg(feature = "sqlite")]
         Err(rusqlite::Error::QueryReturnedNoRows) => {
             seq = 1;
             conn.execute(r#"INSERT INTO SEQ_ID (ID) VALUES (1)"#, ())?;
