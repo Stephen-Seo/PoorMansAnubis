@@ -100,7 +100,9 @@ pub fn print_args() {
     );
     println!("  example: \"--port-to-dest-url=9001:https://example.com\"");
     println!("  NOTICE: Specify --port-to-dest-url=... multiple times to add more mappings");
+    #[cfg(feature = "msql")]
     println!("  --mysql-conf=<config_file> : Set path to config file for mysql settings");
+    #[cfg(feature = "sqlite")]
     println!("  --sqlite-path=<filename> : Set sqlite db filename path");
     println!(
         "  --enable-x-real-ip-header : Enable trusting \"x-real-ip\" header as client ip addr"
@@ -266,7 +268,7 @@ pub fn parse_args() -> Result<Args, Error> {
             args.port_to_dest_urls.insert(port, url);
         } else if arg.starts_with("--mysql-conf=") {
             #[cfg(not(feature = "msql"))]
-            panic!(r#"msql used but feature "msql" not enabled!"#);
+            panic!(r#"msql used but feature "msql" not enabled, --mysql-conf=... is disabled!"#);
 
             #[cfg(feature = "msql")]
             {
@@ -276,7 +278,9 @@ pub fn parse_args() -> Result<Args, Error> {
             }
         } else if arg.starts_with("--sqlite-path=") {
             #[cfg(not(feature = "sqlite"))]
-            panic!(r#"sqlite used but feature "sqlite" not enabled!"#);
+            panic!(
+                r#"sqlite used but feature "sqlite" not enabled, --sqlite-path=... is disabled!"#
+            );
 
             #[cfg(feature = "sqlite")]
             {
