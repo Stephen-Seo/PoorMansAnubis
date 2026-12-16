@@ -363,7 +363,9 @@ PMA_ARGS::Args::Args(int argc, char **argv)
       }
       flags.set(4);
 #else
-      PMA_EPrintln("ERROR: MSQL disabled but MSQL usage attempted!");
+      PMA_EPrintln(
+          "ERROR: MSQL disabled but MSQL usage attempted, --mysql-conf=... is "
+          "disabled!");
       flags.set(2);
       return;
 #endif
@@ -376,7 +378,9 @@ PMA_ARGS::Args::Args(int argc, char **argv)
         return;
       }
 #else
-      PMA_EPrintln("ERROR: SQLITE disabled but SQLITE usage attempted!");
+      PMA_EPrintln(
+          "ERROR: SQLITE disabled but SQLITE usage attempted, "
+          "--sqlite-path=... is disabled!");
       flags.set(2);
       return;
 #endif
