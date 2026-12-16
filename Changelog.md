@@ -11,6 +11,22 @@ supported. The options to use only one of either:
  - `cargo build --no-default-features --features sqlite`
  - `cargo build --no-default-features --features msql`
 
+`cxx_impl`: Support conditional compilation. This allows the `cxx_impl` to be
+built with only `sqlite` or `mysql` support. By default, both db types are
+supported. The CMake options to use only one of either:
+
+ - `cmake -S cxx_impl -B /tmp/build -DDISABLE_MSQL=ON`
+    - This disables `mysql` support and keeps `sqlite` support enabled.
+ - `cmake -S cxx_impl -B /tmp/build -DDISABLE_SQLITE=ON`
+    - This disables `sqlite` support and keeps `mysql` support enabled.
+
+Makefiles in `cxx_impl` directories removed.
+
+Updated GitHub workflow for `cxx_impl` unit tests.
+
+Updated `cxx_impl/build_pma_aarch64.sh` to allow disabling either db types when
+compiling.
+
 ## Version 0.6.3
 
 `rust_impl`: Minor refactorings related to Error handling.
