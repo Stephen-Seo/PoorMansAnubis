@@ -1023,6 +1023,7 @@ int main() {
                             40) == 0);
   }
 
+#ifndef COM_SEODISPARATE_DISABLE_MSQL
   // Test PMA_MSQL::Value
   {
     PMA_MSQL::Value value;
@@ -1201,6 +1202,7 @@ int main() {
     PMA_MSQL::Value uint_v = PMA_MSQL::Value::new_uint(456);
     PMA_MSQL::Value double_v = PMA_MSQL::Value(1.23);
   }
+#endif
 
   // Test PMA_HELPER::str_replace_all
   {

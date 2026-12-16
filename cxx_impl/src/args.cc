@@ -54,10 +54,14 @@ void pma_print_usage() {
   PMA_Println(
       "  NOTICE: Specify --port-to-dest-url=... multiple times to add more "
       "mappings");
+#ifndef COM_SEODISPARATE_DISABLE_MSQL
   PMA_Println(
       "  --mysql-conf=<config_file> : Set path to config file for mysql "
       "settings");
+#endif
+#ifndef COM_SEODISPARATE_DISABLE_SQLITE
   PMA_Println("  --sqlite-path=<path> : Set filename for sqlite db");
+#endif
   PMA_Println(
       "  --enable-x-real-ip-header : Enable trusting \"x-real-ip\" header as "
       "client ip addr");
@@ -156,6 +160,7 @@ PMA_ARGS::Args::Args(int argc, char **argv)
       api_url("/pma_api"),
       js_factors_url("/pma_factors.js"),
       rest_api_url("/pma_rest_api"),
+#ifndef COM_SEODISPARATE_DISABLE_SQLITE
       sqlite_path("sqlite_db"),
       sqlite_id_to_port_timeout_string(
           std::format("{} minutes", ID_TO_PORT_TIMEOUT_MINS)),
@@ -165,6 +170,7 @@ PMA_ARGS::Args::Args(int argc, char **argv)
           std::format("{} minutes", INTERACTIVE_CHALLENGE_TIMEOUT_MINS)),
       sqlite_allowed_timeout_string(
           std::format("{} minutes", ALLOWED_IP_TIMEOUT_MINUTES)),
+#endif
       cached_allow_entry_expire_time(CACHED_ALLOW_ENTRY_EXPIRE_TIME),
       cached_allow_cleanup_interval(CACHED_ALLOW_CLEAN_INTERVAL),
       factors(DEFAULT_FACTORS_QUADS),
@@ -348,6 +354,7 @@ PMA_ARGS::Args::Args(int argc, char **argv)
 
       this->port_to_dest_urls.insert(std::make_pair(port, url));
     } else if (std::strncmp(argv[0], "--mysql-conf=", 13) == 0) {
+#ifndef COM_SEODISPARATE_DISABLE_MSQL
       this->mysql_conf_path = argv[0] + 13;
       if (this->mysql_conf_path.empty()) {
         PMA_EPrintln("ERROR: Failed to set mysql conf path!");
@@ -355,13 +362,24 @@ PMA_ARGS::Args::Args(int argc, char **argv)
         return;
       }
       flags.set(4);
+#else
+      PMA_EPrintln("ERROR: MSQL disabled but MSQL usage attempted!");
+      flags.set(2);
+      return;
+#endif
     } else if (std::strncmp(argv[0], "--sqlite-path=", 14) == 0) {
+#ifndef COM_SEODISPARATE_DISABLE_SQLITE
       this->sqlite_path = argv[0] + 14;
       if (this->sqlite_path.empty()) {
         PMA_EPrintln("ERROR: Failed to set sqlite db filename!");
         flags.set(2);
         return;
       }
+#else
+      PMA_EPrintln("ERROR: SQLITE disabled but SQLITE usage attempted!");
+      flags.set(2);
+      return;
+#endif
     } else if (std::strcmp(argv[0], "--enable-x-real-ip-header") == 0) {
       flags.set(0);
     } else if (std::strncmp(argv[0], "--api-url=", 10) == 0) {
@@ -404,8 +422,10 @@ PMA_ARGS::Args::Args(int argc, char **argv)
           return;
         }
         this->challenge_factors_timeout = static_cast<uint64_t>(parsed);
+#ifndef COM_SEODISPARATE_DISABLE_SQLITE
         this->sqlite_challenge_timeout_string =
             std::format("{} minutes", this->challenge_factors_timeout);
+#endif
       } catch (const std::invalid_argument &e) {
         PMA_EPrintln(
             "ERROR: Failed to parse timeout from "
@@ -430,8 +450,10 @@ PMA_ARGS::Args::Args(int argc, char **argv)
           return;
         }
         this->allowed_timeout = static_cast<uint32_t>(parsed);
+#ifndef COM_SEODISPARATE_DISABLE_SQLITE
         this->sqlite_allowed_timeout_string =
             std::format("{} minutes", this->allowed_timeout);
+#endif
       } catch (const std::invalid_argument &e) {
         PMA_EPrintln(
             "ERROR: Failed to parse timeout from "
@@ -578,8 +600,10 @@ PMA_ARGS::Args::Args(int argc, char **argv)
             "1");
       }
       this->interactive_challenge_timeout = static_cast<uint64_t>(value);
+#ifndef COM_SEODISPARATE_DISABLE_SQLITE
       this->sqlite_i_challenge_timeout_string =
           std::format("{} minutes", this->interactive_challenge_timeout);
+#endif
     } else if (std::strncmp(argv[0], "--interactive-challenge-timeout=", 32) ==
                0) {
       std::string s(argv[0] + 32);
@@ -599,8 +623,10 @@ PMA_ARGS::Args::Args(int argc, char **argv)
             "WARNING: Set --interactive-challenge-timeout to minimum of 1");
       }
       this->interactive_challenge_timeout = static_cast<uint64_t>(value);
+#ifndef COM_SEODISPARATE_DISABLE_SQLITE
       this->sqlite_i_challenge_timeout_string =
           std::format("{} minutes", this->interactive_challenge_timeout);
+#endif
     } else if (std::strncmp(argv[0], "--periodic-cleanup-interval=", 28) == 0) {
       std::string s(argv[0] + 28);
       unsigned long long value;

@@ -42,8 +42,12 @@
 // Local includes.
 #include "args.h"
 #include "constants.h"
+#ifndef COM_SEODISPARATE_DISABLE_SQLITE
 #include "db.h"
+#endif
+#ifndef COM_SEODISPARATE_DISABLE_MSQL
 #include "db_msql.h"
+#endif
 #include "helpers.h"
 #include "http.h"
 #include "i_work.h"
@@ -83,7 +87,9 @@ struct AddrPortInfo {
 struct ThreadData {
   AddrPortInfo addr_port_info;
   const PMA_ARGS::Args *args;
+#ifndef COM_SEODISPARATE_DISABLE_MSQL
   const std::optional<PMA_MSQL::Conf> *msql_conf_opt;
+#endif
   std::shared_mutex *cached_allowed_mutex;
   std::unordered_map<std::string,
                      std::chrono::time_point<std::chrono::steady_clock> >
@@ -1355,8 +1361,10 @@ void thread_handle_connection_fn(void *ud) {
   ThreadData *data = reinterpret_cast<ThreadData *>(ud);
   std::array<char, REQ_READ_BUF_SIZE> buf;
 
+#ifndef COM_SEODISPARATE_DISABLE_MSQL
   // Lazy load the connection to msql.
   std::optional<PMA_MSQL::Connection> msql_conn_opt;
+#endif
 
   while (data->addr_port_info.ticks < THREAD_TIMEOUT_TICKS &&
          !data->shutdown_handler->is_shutdown()) {
@@ -1445,6 +1453,7 @@ void thread_handle_connection_fn(void *ud) {
         std::string status = "HTTP/1.0 200 OK";
         std::string content_type = "Content-type: text/html; charset=utf-8";
         std::string body;
+#ifndef COM_SEODISPARATE_DISABLE_SQLITE
         PMA_SQL::SQLITECtx sqliteCtx;
         PMA_SQL::ErrorT err = PMA_SQL::ErrorT::SUCCESS;
         std::string msg;
@@ -1452,6 +1461,7 @@ void thread_handle_connection_fn(void *ud) {
           std::tie(sqliteCtx, err, msg) =
               PMA_SQL::init_sqlite(data->args->sqlite_path);
         }
+#endif
 
         // 0 - remote content-type: chunked
         // 1 - 301/302/303/304 response
@@ -1459,6 +1469,7 @@ void thread_handle_connection_fn(void *ud) {
         // 3 - using 302 for REST API interactive success
         std::bitset<32> forward_flags;
 
+#ifndef COM_SEODISPARATE_DISABLE_SQLITE
         if (err != PMA_SQL::ErrorT::SUCCESS) {
           PMA_EPrintln("ERROR: Failed to initialize sqlite: {}, {}",
                        PMA_SQL::error_t_to_string(err), msg);
@@ -1468,6 +1479,7 @@ void thread_handle_connection_fn(void *ud) {
               "db</p></html>";
           goto PMA_RESPONSE_AFTER_SENDING;
         }
+#endif
 
         if (req.url_or_err_msg == data->args->rest_api_url &&
             data->args->flags.test(12)) {
@@ -1482,6 +1494,7 @@ void thread_handle_connection_fn(void *ud) {
           }
 
           if (data->args->flags.test(4)) {
+#ifndef COM_SEODISPARATE_DISABLE_MSQL
             if (!msql_conn_opt.has_value() || !msql_conn_opt->is_valid()) {
               msql_conn_opt = PMA_MSQL::Connection::connect_msql(
                   (*data->msql_conf_opt)->addr, (*data->msql_conf_opt)->port,
@@ -1558,7 +1571,15 @@ void thread_handle_connection_fn(void *ud) {
                 PMA_EPrintln("{} timed out", data->addr_port_info.client_addr);
               }
             }
+#else
+            status = "HTTP/1.0 500 Internal Server Error";
+            body =
+                "<html><p>500 Internal Server Error</p><p>DB Error</p></html>";
+            PMA_EPrintln("ERROR: MSQL disabled but MSQL usage attempted!");
+            goto PMA_RESPONSE_AFTER_SENDING;
+#endif
           } else {
+#ifndef COM_SEODISPARATE_DISABLE_SQLITE
             // Check if timed out.
             {
               const auto [err, is_timeout] = PMA_SQL::has_timeout(
@@ -1614,6 +1635,13 @@ void thread_handle_connection_fn(void *ud) {
                   std::format("{}:{}", data->addr_port_info.client_addr,
                               data->addr_port_info.local_port));
             }
+#else
+            status = "HTTP/1.0 500 Internal Server Error";
+            body =
+                "<html><p>500 Internal Server Error</p><p>DB Error</p></html>";
+            PMA_EPrintln("ERROR: SQLITE disabled but SQLITE usage attempted!");
+            goto PMA_RESPONSE_AFTER_SENDING;
+#endif
           }
         } else if (req.url_or_err_msg == data->args->api_url) {
           const auto [err, json_keyvals] =
@@ -1634,6 +1662,7 @@ void thread_handle_connection_fn(void *ud) {
             status = "HTTP/1.0 400 Bad Request";
             body = "<html><p>400 Bad Request</p><p>Missing info</p></html>";
           } else if (data->args->flags.test(4)) {
+#ifndef COM_SEODISPARATE_DISABLE_MSQL
             bool ping_ok = false;
             if (!msql_conn_opt.has_value() || !msql_conn_opt->is_valid()) {
               msql_conn_opt = PMA_MSQL::Connection::connect_msql(
@@ -1771,7 +1800,15 @@ void thread_handle_connection_fn(void *ud) {
                 body = "Incorrect";
               }
             }
+#else
+            status = "HTTP/1.0 500 Internal Server Error";
+            body =
+                "<html><p>500 Internal Server Error</p><p>DB Error</p></html>";
+            PMA_EPrintln("ERROR: MSQL disabled but MSQL usage attempted!");
+            goto PMA_RESPONSE_AFTER_SENDING;
+#endif
           } else {
+#ifndef COM_SEODISPARATE_DISABLE_SQLITE
             // Check if timed out.
             {
               const auto [err, is_timeout] = PMA_SQL::has_timeout(
@@ -1871,11 +1908,19 @@ void thread_handle_connection_fn(void *ud) {
               content_type = "Content-type: text/plain";
               body = "Incorrect";
             }
+#else
+            status = "HTTP/1.0 500 Internal Server Error";
+            body =
+                "<html><p>500 Internal Server Error</p><p>DB Error</p></html>";
+            PMA_EPrintln("ERROR: SQLITE disabled but SQLITE usage attempted!");
+            goto PMA_RESPONSE_AFTER_SENDING;
+#endif
           }
         } else if (req.url_or_err_msg == data->args->js_factors_url) {
           if (auto id_iter = req.queries.find("id");
               id_iter != req.queries.end()) {
             if (data->args->flags.test(4)) {
+#ifndef COM_SEODISPARATE_DISABLE_MSQL
               bool ping_ok = false;
               if (!msql_conn_opt.has_value() || !msql_conn_opt->is_valid()) {
                 msql_conn_opt = PMA_MSQL::Connection::connect_msql(
@@ -1977,7 +2022,16 @@ void thread_handle_connection_fn(void *ud) {
                   }
                 }
               }
+#else
+              status = "HTTP/1.0 500 Internal Server Error";
+              body =
+                  "<html><p>500 Internal Server Error</p><p>DB "
+                  "Error</p></html>";
+              PMA_EPrintln("ERROR: MSQL disabled but MSQL usage attempted!");
+              goto PMA_RESPONSE_AFTER_SENDING;
+#endif
             } else {
+#ifndef COM_SEODISPARATE_DISABLE_SQLITE
               // Check if timed out.
               {
                 const auto [err, is_timeout] = PMA_SQL::has_timeout(
@@ -2026,12 +2080,22 @@ void thread_handle_connection_fn(void *ud) {
                 PMA_HELPER::str_replace_all(body, "{UUID}", id);
                 content_type = "Content-type: text/javascript";
               }
+#else
+              status = "HTTP/1.0 500 Internal Server Error";
+              body =
+                  "<html><p>500 Internal Server Error</p><p>DB "
+                  "Error</p></html>";
+              PMA_EPrintln(
+                  "ERROR: SQLITE disabled but SQLITE usage attempted!");
+              goto PMA_RESPONSE_AFTER_SENDING;
+#endif
             }
           } else {
             status = "HTTP/1.0 400 Bad Request";
             body = "<html><p>400 Bad Request</p><p>(No id)</p></html>";
           }
         } else if (data->args->flags.test(4)) {
+#ifndef COM_SEODISPARATE_DISABLE_MSQL
           if (data->is_cached_allowed(
                   std::format("{}:{}", data->addr_port_info.client_addr,
                               data->addr_port_info.local_port))) {
@@ -2218,7 +2282,14 @@ void thread_handle_connection_fn(void *ud) {
               }
             }
           }
+#else
+          status = "HTTP/1.0 500 Internal Server Error";
+          body = "<html><p>500 Internal Server Error</p><p>DB Error</p></html>";
+          PMA_EPrintln("ERROR: MSQL disabled but MSQL usage attempted!");
+          goto PMA_RESPONSE_AFTER_SENDING;
+#endif
         } else {
+#ifndef COM_SEODISPARATE_DISABLE_SQLITE
           if (data->is_cached_allowed(
                   std::format("{}:{}", data->addr_port_info.client_addr,
                               data->addr_port_info.local_port))) {
@@ -2350,6 +2421,12 @@ void thread_handle_connection_fn(void *ud) {
             }
             goto PMA_RESPONSE_AFTER_SENDING;
           }
+#else
+          status = "HTTP/1.0 500 Internal Server Error";
+          body = "<html><p>500 Internal Server Error</p><p>DB Error</p></html>";
+          PMA_EPrintln("ERROR: SQLITE disabled but SQLITE usage attempted!");
+          goto PMA_RESPONSE_AFTER_SENDING;
+#endif
         }
 
       PMA_RESPONSE_AFTER_SENDING:
@@ -2469,6 +2546,7 @@ void periodic_db_cleanup_fn(const PMA_ARGS::Args *args,
     lock.unlock();
 
     if (args->flags.test(4)) {
+#ifndef COM_SEODISPARATE_DISABLE_MSQL
       auto msql_conf_opt = PMA_MSQL::parse_conf_file(args->mysql_conf_path);
       if (!msql_conf_opt.has_value()) {
         PMA_EPrintln("ERROR: Cleanup db failed to get MSQL config!");
@@ -2490,7 +2568,11 @@ void periodic_db_cleanup_fn(const PMA_ARGS::Args *args,
         PMA_EPrintln("ERROR: Cleanup db failed: {}",
                      PMA_MSQL::error_to_str(ret));
       }
+#else
+      PMA_EPrintln("ERROR: MSQL disabled but MSQL usage attempted!");
+#endif
     } else {
+#ifndef COM_SEODISPARATE_DISABLE_SQLITE
       auto [sqliteCtx, err, msg] = PMA_SQL::init_sqlite(args->sqlite_path);
       if (err != PMA_SQL::ErrorT::SUCCESS) {
         PMA_EPrintln("ERROR: Cleanup db failed to get sqlite ctx: {}: {}",
@@ -2506,6 +2588,9 @@ void periodic_db_cleanup_fn(const PMA_ARGS::Args *args,
         PMA_EPrintln("ERROR: Cleanup db sqlite failed: {}",
                      PMA_SQL::error_t_to_string(ret));
       }
+#else
+      PMA_EPrintln("ERROR: SQLITE disabled but SQLITE usage attempted!");
+#endif
     }
   }
 
@@ -2562,9 +2647,12 @@ int main(int argc, char **argv) {
     return 0;
   }
 
+#ifndef COM_SEODISPARATE_DISABLE_MSQL
   std::optional<PMA_MSQL::Conf> msql_conf_opt;
   std::optional<PMA_MSQL::Connection> msql_conn_opt;
+#endif
   if (args.flags.test(4)) {
+#ifndef COM_SEODISPARATE_DISABLE_MSQL
     msql_conf_opt = PMA_MSQL::parse_conf_file(args.mysql_conf_path);
     if (!msql_conf_opt.has_value()) {
       PMA_EPrintln("ERROR: Failed to get MSQL opts for connection!");
@@ -2579,13 +2667,22 @@ int main(int argc, char **argv) {
     }
 
     PMA_MSQL::init_db(msql_conn_opt.value());
+#else
+    PMA_EPrintln("ERROR: MSQL disabled but MSQL usage attempted!");
+    return 8;
+#endif
   } else {
+#ifndef COM_SEODISPARATE_DISABLE_SQLITE
     auto [ctx, err, errmsg] = PMA_SQL::init_sqlite(args.sqlite_path);
     if (err != PMA_SQL::ErrorT::SUCCESS) {
       PMA_EPrintln("ERROR: Failed to init sqlite: {}: {}",
                    PMA_SQL::error_t_to_string(err), errmsg);
       return 7;
     }
+#else
+    PMA_EPrintln("ERROR: SQLITE disabled but SQLITE usage attempted!");
+    return 9;
+#endif
   }
 
   curl_global_init(CURL_GLOBAL_SSL);
@@ -2779,7 +2876,9 @@ int main(int argc, char **argv) {
           new_data->addr_port_info.remote_port =
               PMA_HELPER::be_swap_u16(sain4.sin_port);
           new_data->args = &args;
+#ifndef COM_SEODISPARATE_DISABLE_MSQL
           new_data->msql_conf_opt = &msql_conf_opt;
+#endif
           new_data->cached_allowed_mutex = &cached_allowed_mutex;
           new_data->cached_allowed = &cached_allowed;
           new_data->shutdown_handler = &shutdown_handler;
@@ -2823,7 +2922,9 @@ int main(int argc, char **argv) {
           new_data->addr_port_info.remote_port =
               PMA_HELPER::be_swap_u16(sain4.sin_port);
           new_data->args = &args;
+#ifndef COM_SEODISPARATE_DISABLE_MSQL
           new_data->msql_conf_opt = &msql_conf_opt;
+#endif
           new_data->cached_allowed_mutex = &cached_allowed_mutex;
           new_data->cached_allowed = &cached_allowed;
           new_data->shutdown_handler = &shutdown_handler;
