@@ -13,6 +13,9 @@ export STRIP=/usr/bin/${TARGET_TRIPLE}-strip
 # This should be at least 3 seconds.
 BUILD_START_TIMEOUT=3
 
+ENABLE_SQLITE=1
+ENABLE_MSQL=1
+
 set -e
 
 if (( $# == 0 )); then
@@ -31,9 +34,13 @@ if (( $# == 0 )); then
     "$0" -d "$BUILD_DESTINATION"
     exit $?
 else
-    while getopts 'd:' op; do
+    while getopts 'd:sm' op; do
         case "$op" in
             'd') BUILD_DESTINATION="$OPTARG";;
+            's') ENABLE_SQLITE=0
+                 echo 'disabling SQLITE...';;
+            'm') ENABLE_MSQL=0
+                 echo 'disabling MSQL...';;
         esac
     done
 
@@ -71,7 +78,21 @@ else
 
         set -x
 
-        cmake -S bundled/ -B "$BUILD_DESTINATION" -DCMAKE_BUILD_TYPE=Release
+        local SQLITE_FLAG
+        if (( ENABLE_SQLITE )); then
+            SQLITE_FLAG="-DDISABLE_SQLITE=OFF"
+        else
+            SQLITE_FLAG="-DDISABLE_SQLITE=ON"
+        fi
+
+        local MSQL_FLAG
+        if (( ENABLE_MSQL )); then
+            MSQL_FLAG="-DDISABLE_MSQL=OFF"
+        else
+            MSQL_FLAG="-DDISABLE_MSQL=ON"
+        fi
+
+        cmake -S bundled/ -B "$BUILD_DESTINATION" -DCMAKE_BUILD_TYPE=Release $SQLITE_FLAG $MSQL_FLAG
 
         make -C "$BUILD_DESTINATION" -j $MAX_JOBS -l $MAX_LOAD_AVG poor_mans_anubis_bundled
         ${STRIP} --strip-all "$BUILD_DESTINATION/poor_mans_anubis_bundled"

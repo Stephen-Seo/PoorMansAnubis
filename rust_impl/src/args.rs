@@ -46,7 +46,9 @@ pub struct Args {
     pub dest_url: String,
     pub addr_port_strs: Vec<String>,
     pub port_to_dest_urls: HashMap<u16, String>,
+    #[cfg(feature = "msql")]
     pub mysql_config_file: PathBuf,
+    #[cfg(feature = "sqlite")]
     pub sqlite_db_file: PathBuf,
     pub enable_x_real_ip_header: bool,
     pub api_url: String,
@@ -67,9 +69,13 @@ pub struct Args {
     pub force_sq_sine: bool,
     pub timeout_time_mins: u64,
     pub fails_max: u64,
+    #[cfg(feature = "sqlite")]
     pub sqlite_id_to_port_timeout_string: String,
+    #[cfg(feature = "sqlite")]
     pub sqlite_challenge_timeout_string: String,
+    #[cfg(feature = "sqlite")]
     pub sqlite_i_challenge_timeout_string: String,
+    #[cfg(feature = "sqlite")]
     pub sqlite_allowed_timeout_string: String,
     pub periodic_cleanup_interval: u64,
     pub allow_cache_entry_expire_time: Duration,
@@ -94,7 +100,9 @@ pub fn print_args() {
     );
     println!("  example: \"--port-to-dest-url=9001:https://example.com\"");
     println!("  NOTICE: Specify --port-to-dest-url=... multiple times to add more mappings");
+    #[cfg(feature = "msql")]
     println!("  --mysql-conf=<config_file> : Set path to config file for mysql settings");
+    #[cfg(feature = "sqlite")]
     println!("  --sqlite-path=<filename> : Set sqlite db filename path");
     println!(
         "  --enable-x-real-ip-header : Enable trusting \"x-real-ip\" header as client ip addr"
@@ -159,7 +167,9 @@ pub fn parse_args() -> Result<Args, Error> {
         dest_url: "https://seodisparate.com".into(),
         addr_port_strs: vec!["127.0.0.1:8180".into()],
         port_to_dest_urls: HashMap::new(),
+        #[cfg(feature = "msql")]
         mysql_config_file: "mysql.conf".into(),
+        #[cfg(feature = "sqlite")]
         sqlite_db_file: "sqlitedb".into(),
         enable_x_real_ip_header: false,
         api_url: "/pma_api".into(),
@@ -180,18 +190,22 @@ pub fn parse_args() -> Result<Args, Error> {
         fails_max: crate::constants::DEFAULT_FAILS_MAX,
         force_bezier: false,
         force_sq_sine: false,
+        #[cfg(feature = "sqlite")]
         sqlite_id_to_port_timeout_string: format!(
             "{} minutes",
             crate::constants::ID_TO_PORT_TIMEOUT
         ),
+        #[cfg(feature = "sqlite")]
         sqlite_challenge_timeout_string: format!(
             "{} minutes",
             crate::constants::CHALLENGE_FACTORS_TIMEOUT_MINUTES
         ),
+        #[cfg(feature = "sqlite")]
         sqlite_i_challenge_timeout_string: format!(
             "{} minutes",
             crate::constants::INTERACTIVE_CHALLENGE_TIMEOUT_MINUTES
         ),
+        #[cfg(feature = "sqlite")]
         sqlite_allowed_timeout_string: format!(
             "{} minutes",
             crate::constants::ALLOWED_IP_TIMEOUT_MINUTES
@@ -253,13 +267,27 @@ pub fn parse_args() -> Result<Args, Error> {
                 .to_owned();
             args.port_to_dest_urls.insert(port, url);
         } else if arg.starts_with("--mysql-conf=") {
-            let end = arg.split_off(13);
-            args.mysql_config_file = end.into();
-            args.mysql_has_priority = true;
+            #[cfg(not(feature = "msql"))]
+            panic!(r#"msql used but feature "msql" not enabled, --mysql-conf=... is disabled!"#);
+
+            #[cfg(feature = "msql")]
+            {
+                let end = arg.split_off(13);
+                args.mysql_config_file = end.into();
+                args.mysql_has_priority = true;
+            }
         } else if arg.starts_with("--sqlite-path=") {
-            let end = arg.split_off(14);
-            args.sqlite_db_file = end.into();
-            args.mysql_has_priority = false;
+            #[cfg(not(feature = "sqlite"))]
+            panic!(
+                r#"sqlite used but feature "sqlite" not enabled, --sqlite-path=... is disabled!"#
+            );
+
+            #[cfg(feature = "sqlite")]
+            {
+                let end = arg.split_off(14);
+                args.sqlite_db_file = end.into();
+                args.mysql_has_priority = false;
+            }
         } else if arg == "--enable-x-real-ip-header" {
             args.enable_x_real_ip_header = true;
         } else if arg.starts_with("--api-url=") {
@@ -276,8 +304,11 @@ pub fn parse_args() -> Result<Args, Error> {
             args.challenge_timeout_mins = end
                 .parse()
                 .expect("challenge timeout should be a valid integer");
-            args.sqlite_challenge_timeout_string =
-                format!("{} minutes", args.challenge_timeout_mins);
+            #[cfg(feature = "sqlite")]
+            {
+                args.sqlite_challenge_timeout_string =
+                    format!("{} minutes", args.challenge_timeout_mins);
+            }
         } else if arg.starts_with("--timeout-time=") {
             let end = arg.split_off(15);
             args.timeout_time_mins = end
@@ -301,7 +332,11 @@ pub fn parse_args() -> Result<Args, Error> {
             args.allowed_timeout_mins = end
                 .parse()
                 .expect("allowed timeout should be a valid integer");
-            args.sqlite_allowed_timeout_string = format!("{} minutes", args.allowed_timeout_mins);
+            #[cfg(feature = "sqlite")]
+            {
+                args.sqlite_allowed_timeout_string =
+                    format!("{} minutes", args.allowed_timeout_mins);
+            }
         } else if arg.starts_with("--max-interactive-challenges=") {
             let end = arg.split_off(29);
             args.max_interactive_challenges = end
@@ -320,8 +355,11 @@ pub fn parse_args() -> Result<Args, Error> {
                 args.interactive_challenge_timeout_mins = 1;
                 eprintln!("WARNING: Set --interatcive-challenge-timeout to the minimum of 1");
             }
-            args.sqlite_i_challenge_timeout_string =
-                format!("{} minutes", args.interactive_challenge_timeout_mins);
+            #[cfg(feature = "sqlite")]
+            {
+                args.sqlite_i_challenge_timeout_string =
+                    format!("{} minutes", args.interactive_challenge_timeout_mins);
+            }
         } else if arg.starts_with("--periodic-cleanup-interval=") {
             let end = arg.split_off(28);
             args.periodic_cleanup_interval = end

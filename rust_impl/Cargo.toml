@@ -3,6 +3,11 @@ name = "poor_mans_anubis_rust_frontend"
 version = "0.6.3"
 edition = "2024"
 
+[features]
+sqlite = ["dep:rusqlite"]
+msql = ["dep:msql_ffi"]
+default = ["sqlite", "msql"]
+
 [dependencies]
 libc = "0.2"
 salvo = { version = "1.3", default-features = false, features = ["affix-state", "server", "server-handle", "http1", "http2"] }
@@ -13,9 +18,9 @@ time = { version = "0.3", features = ["parsing", "local-offset", "formatting", "
 serde = "1"
 serde_json = "1"
 blake3 = "1.8"
-rusqlite = { version = "0.44", features = ["bundled"]}
+rusqlite = { version = "0.44", features = ["bundled"], optional = true}
 getrandom = "0.4"
-msql_ffi = { path = "msql_ffi" }
+msql_ffi = { path = "msql_ffi", optional = true}
 rand = "0.10"
 
 [build-dependencies]

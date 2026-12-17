@@ -1,18 +1,26 @@
 cmake_minimum_required(VERSION 3.31)
 project(poor_mans_anubis C CXX)
 
+if(DISABLE_SQLITE AND DISABLE_MSQL)
+    message(FATAL_ERROR "Both SQLITE and MSQL cannot be disabled!")
+elseif(DISABLE_SQLITE)
+    message(STATUS "DISABLE_SQLITE set")
+elseif(DISABLE_MSQL)
+    message(STATUS "DISABLE_MSQL set")
+endif()
+
 if(NOT DISABLE_NOT_BUNDLED_NOTICE)
     message(WARNING "Note that this CMakeLists.txt builds cxx_impl NOT bundled!")
 endif()
 
 set(poor_mans_anubis_bundled_SOURCES
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/db.cc"
+    $<$<NOT:$<BOOL:${DISABLE_SQLITE}>>:${CMAKE_CURRENT_SOURCE_DIR}/src/db.cc>
+    $<$<NOT:$<BOOL:${DISABLE_MSQL}>>:${CMAKE_CURRENT_SOURCE_DIR}/src/db_msql.cc>
     "${CMAKE_CURRENT_SOURCE_DIR}/src/constants.cc"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/http.cc"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/helpers.cc"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/poor_mans_print.cc"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/args.cc"
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/db_msql.cc"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/thread_pool.cc"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/thread_limit.cc"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/shutdown_handler.cc"
@@ -89,7 +97,9 @@ endif()
 find_package(blake3 REQUIRED)
 find_package(openssl REQUIRED NAMES OpenSSL openssl)
 find_package(PkgConfig REQUIRED)
-pkg_check_modules(SQLITE3 REQUIRED sqlite3)
+if(NOT DISABLE_SQLITE)
+    pkg_check_modules(SQLITE3 REQUIRED sqlite3)
+endif()
 pkg_check_modules(LIBCURL REQUIRED libcurl)
 
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../challenge_impl" "${CMAKE_CURRENT_BINARY_DIR}/challenge_impl")
@@ -99,11 +109,13 @@ target_compile_features(PMA_LIB PUBLIC cxx_std_23)
 target_include_directories(PMA_LIB PUBLIC
 	"${CMAKE_CURRENT_SOURCE_DIR}/../challenge_impl/src"
 	"${CMAKE_CURRENT_SOURCE_DIR}/../challenge_impl/third_party/SimpleArchiver/src"
-	${SQLITE3_INCLUDE_DIRS}
+	$<$<NOT:$<BOOL:${DISABLE_SQLITE}>>:${SQLITE3_INCLUDE_DIRS}>
 	${LIBCURL_INCLUDE_DIRS}
 )
-target_link_directories(PMA_LIB PUBLIC ${SQLITE3_LIBRARY_DIRS} ${LIBCURL_LIBRARY_DIRS})
-target_link_libraries(PMA_LIB PUBLIC BLAKE3::blake3 ${SQLITE3_LIBRARIES} ${LIBCURL_LIBRARIES} OpenSSL::Crypto PMA_Challenge)
+
+target_link_directories(PMA_LIB PUBLIC $<$<NOT:$<BOOL:${DISABLE_SQLITE}>>:${SQLITE3_LIBRARY_DIRS}> ${LIBCURL_LIBRARY_DIRS})
+target_link_libraries(PMA_LIB PUBLIC BLAKE3::blake3 $<$<NOT:$<BOOL:${DISABLE_SQLITE}>>:${SQLITE3_LIBRARIES}> ${LIBCURL_LIBRARIES} OpenSSL::Crypto PMA_Challenge)
+target_compile_definitions(PMA_LIB PRIVATE $<$<BOOL:${DISABLE_SQLITE}>:COM_SEODISPARATE_DISABLE_SQLITE> $<$<BOOL:${DISABLE_MSQL}>:COM_SEODISPARATE_DISABLE_MSQL>)
 
 add_executable(poor_mans_anubis
     "${CMAKE_CURRENT_SOURCE_DIR}/src/main.cc"
@@ -112,11 +124,12 @@ target_compile_features(poor_mans_anubis PUBLIC cxx_std_23)
 target_include_directories(poor_mans_anubis PUBLIC
 	"${CMAKE_CURRENT_SOURCE_DIR}/../challenge_impl/src"
 	"${CMAKE_CURRENT_SOURCE_DIR}/../challenge_impl/third_party/SimpleArchiver/src"
-	${SQLITE3_INCLUDE_DIRS}
+    $<$<NOT:$<BOOL:${DISABLE_SQLITE}>>:${SQLITE3_INCLUDE_DIRS}>
 	${LIBCURL_INCLUDE_DIRS}
 )
-target_link_directories(poor_mans_anubis PUBLIC ${SQLITE3_LIBRARY_DIRS} ${LIBCURL_LIBRARY_DIRS})
-target_link_libraries(poor_mans_anubis PMA_LIB BLAKE3::blake3 ${SQLITE3_LIBRARIES} ${LIBCURL_LIBRARIES} OpenSSL::Crypto)
+target_link_directories(poor_mans_anubis PUBLIC $<$<NOT:$<BOOL:${DISABLE_SQLITE}>>:${SQLITE3_LIBRARY_DIRS}> ${LIBCURL_LIBRARY_DIRS})
+target_link_libraries(poor_mans_anubis PMA_LIB BLAKE3::blake3 $<$<NOT:$<BOOL:${DISABLE_SQLITE}>>:${SQLITE3_LIBRARIES}> ${LIBCURL_LIBRARIES} OpenSSL::Crypto)
+target_compile_definitions(poor_mans_anubis PRIVATE $<$<BOOL:${DISABLE_SQLITE}>:COM_SEODISPARATE_DISABLE_SQLITE> $<$<BOOL:${DISABLE_MSQL}>:COM_SEODISPARATE_DISABLE_MSQL>)
 
 add_executable(unittest
     "${CMAKE_CURRENT_SOURCE_DIR}/src/test.cc"
@@ -125,11 +138,12 @@ target_compile_features(unittest PUBLIC cxx_std_23)
 target_include_directories(unittest PUBLIC
 	"${CMAKE_CURRENT_SOURCE_DIR}/../challenge_impl/src"
 	"${CMAKE_CURRENT_SOURCE_DIR}/../challenge_impl/third_party/SimpleArchiver/src"
-	${SQLITE3_INCLUDE_DIRS}
+	$<$<NOT:$<BOOL:${DISABLE_SQLITE}>>:${SQLITE3_INCLUDE_DIRS}>
 	${LIBCURL_INCLUDE_DIRS}
 )
-target_link_directories(unittest PUBLIC ${SQLITE3_LIBRARY_DIRS})
-target_link_libraries(unittest PMA_LIB BLAKE3::blake3 ${SQLITE3_LIBRARIES} OpenSSL::Crypto)
+target_link_directories(unittest PUBLIC $<$<NOT:$<BOOL:${DISABLE_SQLITE}>>:${SQLITE3_LIBRARY_DIRS}>)
+target_link_libraries(unittest PMA_LIB BLAKE3::blake3 $<$<NOT:$<BOOL:${DISABLE_SQLITE}>>:${SQLITE3_LIBRARIES}> OpenSSL::Crypto)
+target_compile_definitions(unittest PRIVATE $<$<BOOL:${DISABLE_SQLITE}>:COM_SEODISPARATE_DISABLE_SQLITE> $<$<BOOL:${DISABLE_MSQL}>:COM_SEODISPARATE_DISABLE_MSQL>)
 
 add_executable(debug_serve
     "${CMAKE_CURRENT_SOURCE_DIR}/debug/test_serve.cc"
@@ -138,10 +152,11 @@ target_compile_features(debug_serve PUBLIC cxx_std_23)
 target_include_directories(debug_serve PUBLIC
 	"${CMAKE_CURRENT_SOURCE_DIR}/../challenge_impl/src"
 	"${CMAKE_CURRENT_SOURCE_DIR}/../challenge_impl/third_party/SimpleArchiver/src"
-	${SQLITE3_INCLUDE_DIRS}
+	$<$<NOT:$<BOOL:${DISABLE_SQLITE}>>:${SQLITE3_INCLUDE_DIRS}>
 )
-target_link_directories(debug_serve PUBLIC ${SQLITE3_LIBRARY_DIRS})
-target_link_libraries(debug_serve PMA_LIB BLAKE3::blake3 ${SQLITE3_LIBRARIES} OpenSSL::Crypto)
+target_link_directories(debug_serve PUBLIC $<$<NOT:$<BOOL:${DISABLE_SQLITE}>>:${SQLITE3_LIBRARY_DIRS}>)
+target_link_libraries(debug_serve PMA_LIB BLAKE3::blake3 $<$<NOT:$<BOOL:${DISABLE_SQLITE}>>:${SQLITE3_LIBRARIES}> OpenSSL::Crypto)
+target_compile_definitions(debug_serve PRIVATE $<$<BOOL:${DISABLE_SQLITE}>:COM_SEODISPARATE_DISABLE_SQLITE> $<$<BOOL:${DISABLE_MSQL}>:COM_SEODISPARATE_DISABLE_MSQL>)
 
 add_executable(debug_client
     "${CMAKE_CURRENT_SOURCE_DIR}/debug/test_client.cc"
@@ -150,10 +165,11 @@ target_compile_features(debug_client PUBLIC cxx_std_23)
 target_include_directories(debug_client PUBLIC
 	"${CMAKE_CURRENT_SOURCE_DIR}/../challenge_impl/src"
 	"${CMAKE_CURRENT_SOURCE_DIR}/../challenge_impl/third_party/SimpleArchiver/src"
-	${SQLITE3_INCLUDE_DIRS}
+	$<$<NOT:$<BOOL:${DISABLE_SQLITE}>>:${SQLITE3_INCLUDE_DIRS}>
 )
-target_link_directories(debug_client PUBLIC ${SQLITE3_LIBRARY_DIRS})
-target_link_libraries(debug_client PMA_LIB BLAKE3::blake3 ${SQLITE3_LIBRARIES} OpenSSL::Crypto)
+target_link_directories(debug_client PUBLIC $<$<NOT:$<BOOL:${DISABLE_SQLITE}>>:${SQLITE3_LIBRARY_DIRS}>)
+target_link_libraries(debug_client PMA_LIB BLAKE3::blake3 $<$<NOT:$<BOOL:${DISABLE_SQLITE}>>:${SQLITE3_LIBRARIES}> OpenSSL::Crypto)
+target_compile_definitions(debug_client PRIVATE $<$<BOOL:${DISABLE_SQLITE}>:COM_SEODISPARATE_DISABLE_SQLITE> $<$<BOOL:${DISABLE_MSQL}>:COM_SEODISPARATE_DISABLE_MSQL>)
 
 if(INCLUDE_BUNDLED_DB_MSQL_CAPI)
     set(DISABLE_BUNDLED_NOTICE ON)

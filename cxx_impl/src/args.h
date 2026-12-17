@@ -48,12 +48,18 @@ struct Args {
   std::string api_url;
   std::string js_factors_url;
   std::string rest_api_url;
+#ifndef COM_SEODISPARATE_DISABLE_SQLITE
   std::string sqlite_path;
+#endif
+#ifndef COM_SEODISPARATE_DISABLE_MSQL
   std::string mysql_conf_path;
+#endif
+#ifndef COM_SEODISPARATE_DISABLE_SQLITE
   std::string sqlite_id_to_port_timeout_string;
   std::string sqlite_challenge_timeout_string;
   std::string sqlite_i_challenge_timeout_string;
   std::string sqlite_allowed_timeout_string;
+#endif
   std::chrono::minutes cached_allow_entry_expire_time;
   std::chrono::minutes cached_allow_cleanup_interval;
   uint64_t factors;
