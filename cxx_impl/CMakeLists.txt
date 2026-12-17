@@ -3,6 +3,10 @@ project(poor_mans_anubis C CXX)
 
 if(DISABLE_SQLITE AND DISABLE_MSQL)
     message(FATAL_ERROR "Both SQLITE and MSQL cannot be disabled!")
+elseif(DISABLE_SQLITE)
+    message(STATUS "DISABLE_SQLITE set")
+elseif(DISABLE_MSQL)
+    message(STATUS "DISABLE_MSQL set")
 endif()
 
 if(NOT DISABLE_NOT_BUNDLED_NOTICE)
