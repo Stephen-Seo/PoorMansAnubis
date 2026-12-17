@@ -2,6 +2,8 @@
 
 ## Upcoming Changes
 
+## Version 0.7.0
+
 `rust_impl/msql_ffi`: `cargo update`.
 
 `rust_impl`: Support conditional compilation. This allows the `rust_impl` to be
