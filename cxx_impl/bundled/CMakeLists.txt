@@ -9,6 +9,10 @@ elseif(DISABLE_MSQL)
     message(STATUS "DISABLE_MSQL set")
 endif()
 
+if(DISABLE_LIBCURL)
+    message(STATUS "DISABLE_LIBCURL set")
+endif()
+
 if(NOT DISABLE_BUNDLED_NOTICE)
     message(WARNING "Note that this CMakeLists.txt builds cxx_impl BUNDLED!")
 endif()
@@ -459,23 +463,25 @@ target_include_directories(PMA_LIB PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/../../challenge_impl/src"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../challenge_impl/third_party/SimpleArchiver/src"
 )
-if(DISABLE_SQLITE)
 add_dependencies(PMA_LIB
     BLAKE3_LIB
-    LIBCURL_LIB
 )
-else()
-add_dependencies(PMA_LIB
-    SQLITE3_LIB
-    SQLITE3_HEADER
-    BLAKE3_LIB
-    LIBCURL_LIB
-)
+if(NOT DISABLE_SQLITE)
+    add_dependencies(PMA_LIB
+        SQLITE3_LIB
+        SQLITE3_HEADER
+    )
 endif()
+if(NOT DISABLE_LIBCURL)
+    add_dependencies(PMA_LIB
+        LIBCURL_LIB
+    )
+endif()
+
 target_link_libraries(PMA_LIB
     $<$<NOT:$<BOOL:${DISABLE_SQLITE}>>:sqlite3>
     blake3
-    curl
+    $<$<NOT:$<BOOL:${DISABLE_LIBCURL}>>:curl>
     nghttp2
     idn2
     unistring
@@ -491,6 +497,7 @@ target_link_libraries(PMA_LIB
 target_compile_definitions(PMA_LIB PRIVATE
     $<$<BOOL:${DISABLE_SQLITE}>:COM_SEODISPARATE_DISABLE_SQLITE>
     $<$<BOOL:${DISABLE_MSQL}>:COM_SEODISPARATE_DISABLE_MSQL>
+    $<$<BOOL:${DISABLE_LIBCURL}>:COM_SEODISPARATE_DISABLE_LIBCURL>
 )
 
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../challenge_impl" "${CMAKE_CURRENT_BINARY_DIR}/challenge_impl")
@@ -503,24 +510,27 @@ target_include_directories(poor_mans_anubis_bundled PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/../../challenge_impl/src"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../challenge_impl/third_party/SimpleArchiver/src"
 )
-if(DISABLE_SQLITE)
+
 add_dependencies(poor_mans_anubis_bundled
     BLAKE3_LIB
-    LIBCURL_LIB
 )
-else()
-add_dependencies(poor_mans_anubis_bundled
-    SQLITE3_LIB
-    SQLITE3_HEADER
-    BLAKE3_LIB
-    LIBCURL_LIB
-)
+if(NOT DISABLE_SQLITE)
+    add_dependencies(poor_mans_anubis_bundled
+        SQLITE3_LIB
+        SQLITE3_HEADER
+    )
 endif()
+if(NOT DISABLE_LIBCURL)
+    add_dependencies(poor_mans_anubis_bundled
+        LIBCURL_LIB
+    )
+endif()
+
 target_link_libraries(poor_mans_anubis_bundled
     PMA_LIB
     $<$<NOT:$<BOOL:${DISABLE_SQLITE}>>:sqlite3>
     blake3
-    curl
+    $<$<NOT:$<BOOL:${DISABLE_LIBCURL}>>:curl>
     nghttp2
     idn2
     unistring
@@ -537,6 +547,7 @@ target_link_libraries(poor_mans_anubis_bundled
 target_compile_definitions(poor_mans_anubis_bundled PRIVATE
     $<$<BOOL:${DISABLE_SQLITE}>:COM_SEODISPARATE_DISABLE_SQLITE>
     $<$<BOOL:${DISABLE_MSQL}>:COM_SEODISPARATE_DISABLE_MSQL>
+    $<$<BOOL:${DISABLE_LIBCURL}>:COM_SEODISPARATE_DISABLE_LIBCURL>
 )
 
 add_executable(unittest_bundled
@@ -554,22 +565,22 @@ target_link_libraries(unittest_bundled
     crypto
     PMA_Challenge
 )
-if(DISABLE_SQLITE)
+
 add_dependencies(unittest_bundled
     BLAKE3_LIB
     LIBOPENSSL_LIB
 )
-else()
-add_dependencies(unittest_bundled
-    SQLITE3_LIB
-    SQLITE3_HEADER
-    BLAKE3_LIB
-    LIBOPENSSL_LIB
-)
+if(NOT DISABLE_SQLITE)
+    add_dependencies(unittest_bundled
+        SQLITE3_LIB
+        SQLITE3_HEADER
+    )
 endif()
+
 target_compile_definitions(unittest_bundled PRIVATE
     $<$<BOOL:${DISABLE_SQLITE}>:COM_SEODISPARATE_DISABLE_SQLITE>
     $<$<BOOL:${DISABLE_MSQL}>:COM_SEODISPARATE_DISABLE_MSQL>
+    $<$<BOOL:${DISABLE_LIBCURL}>:COM_SEODISPARATE_DISABLE_LIBCURL>
 )
 
 add_executable(debug_serve_bundled
@@ -586,22 +597,22 @@ target_link_libraries(debug_serve_bundled
     blake3
     crypto
 )
+
+add_dependencies(debug_serve_bundled
+    BLAKE3_LIB
+    LIBOPENSSL_LIB
+)
 if(DISABLE_SQLITE)
-add_dependencies(debug_serve_bundled
-    BLAKE3_LIB
-    LIBOPENSSL_LIB
-)
-else()
-add_dependencies(debug_serve_bundled
-    SQLITE3_LIB
-    SQLITE3_HEADER
-    BLAKE3_LIB
-    LIBOPENSSL_LIB
-)
+    add_dependencies(debug_serve_bundled
+        SQLITE3_LIB
+        SQLITE3_HEADER
+    )
 endif()
+
 target_compile_definitions(debug_serve_bundled PRIVATE
     $<$<BOOL:${DISABLE_SQLITE}>:COM_SEODISPARATE_DISABLE_SQLITE>
     $<$<BOOL:${DISABLE_MSQL}>:COM_SEODISPARATE_DISABLE_MSQL>
+    $<$<BOOL:${DISABLE_LIBCURL}>:COM_SEODISPARATE_DISABLE_LIBCURL>
 )
 
 add_executable(debug_client_bundled
@@ -618,22 +629,22 @@ target_link_libraries(debug_client_bundled
     blake3
     crypto
 )
+
+add_dependencies(debug_client_bundled
+    BLAKE3_LIB
+    LIBOPENSSL_LIB
+)
 if(DISABLE_SQLITE)
-add_dependencies(debug_client_bundled
-    BLAKE3_LIB
-    LIBOPENSSL_LIB
-)
-else()
-add_dependencies(debug_client_bundled
-    SQLITE3_LIB
-    SQLITE3_HEADER
-    BLAKE3_LIB
-    LIBOPENSSL_LIB
-)
+    add_dependencies(debug_client_bundled
+        SQLITE3_LIB
+        SQLITE3_HEADER
+    )
 endif()
+
 target_compile_definitions(debug_client_bundled PRIVATE
     $<$<BOOL:${DISABLE_SQLITE}>:COM_SEODISPARATE_DISABLE_SQLITE>
     $<$<BOOL:${DISABLE_MSQL}>:COM_SEODISPARATE_DISABLE_MSQL>
+    $<$<BOOL:${DISABLE_LIBCURL}>:COM_SEODISPARATE_DISABLE_LIBCURL>
 )
 
 add_library(db_msql_api_pre STATIC

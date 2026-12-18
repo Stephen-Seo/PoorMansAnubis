@@ -94,8 +94,10 @@ void pma_print_usage() {
   PMA_Println(
       "  --enable-thread-limit : Use alternative thread usage implementation; "
       "no thread pool, just up to a maximum of spawned threads");
+#ifndef COM_SEODISPARATE_DISABLE_LIBCURL
   PMA_Println(
       "  --enable-libcurl : Enables fetching dest urls by using libcurl");
+#endif
   PMA_Println(
       "  --req-timeout-millis=<milliseconds> : Sets the number of milliseconds "
       "until timeout during forwarding requests (default 5000)");
@@ -534,7 +536,13 @@ PMA_ARGS::Args::Args(int argc, char **argv)
     } else if (std::strcmp(argv[0], "--enable-thread-limit") == 0) {
       flags.set(6);
     } else if (std::strcmp(argv[0], "--enable-libcurl") == 0) {
+#ifndef COM_SEODISPARATE_DISABLE_LIBCURL
       flags.set(5);
+#else
+      PMA_EPrintln("ERROR: DISABLE_LIBCURL set, --enable-libcurl is disabled!");
+      flags.set(2);
+      return;
+#endif
     } else if (std::strncmp(argv[0], "--req-timeout-millis=", 21) == 0) {
       std::string s(argv[0] + 21);
       unsigned long value;

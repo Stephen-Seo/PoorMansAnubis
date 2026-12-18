@@ -37,7 +37,9 @@
 
 // Third party includes
 #include <blake3.h>
+#ifndef COM_SEODISPARATE_DISABLE_LIBCURL
 #include <curl/curl.h>
+#endif
 
 // Local includes.
 #include "args.h"
@@ -157,6 +159,7 @@ std::vector<uint8_t> internal_blake3_hash_fn(void *data, size_t size) {
   return hash;
 }
 
+#ifndef COM_SEODISPARATE_DISABLE_LIBCURL
 size_t pma_curl_data_callback(char *buf, size_t size, size_t nmemb, void *ud) {
   ThreadData *data = reinterpret_cast<ThreadData *>(ud);
 
@@ -258,7 +261,9 @@ CURL_DATA_CALLBACK_WRITE_FUNCTION_DATA_END:
 
   return size * nmemb;
 }
+#endif
 
+#ifndef COM_SEODISPARATE_DISABLE_LIBCURL
 size_t pma_curl_header_callback(char *buf, size_t size, size_t nitems,
                                 void *ud) {
   ThreadData *data = reinterpret_cast<ThreadData *>(ud);
@@ -329,7 +334,9 @@ CURL_HEADER_CALLBACK_WRITE_HEADER_LINE:
 
   return size * nitems;
 }
+#endif
 
+#ifndef COM_SEODISPARATE_DISABLE_LIBCURL
 size_t pma_curl_body_send_callback(char *buf, size_t size, size_t nitems,
                                    void *ud) {
   void **ptrs = reinterpret_cast<void **>(ud);
@@ -348,7 +355,9 @@ size_t pma_curl_body_send_callback(char *buf, size_t size, size_t nitems,
 
   return min;
 }
+#endif
 
+#ifndef COM_SEODISPARATE_DISABLE_LIBCURL
 void do_curl_forwarding(ThreadData *data, const PMA_HTTP::Request &req,
                         std::bitset<32> &forward_flags) {
   forward_flags.set(2);
@@ -757,6 +766,7 @@ END_OF_LIBCURL_SEND_CHUNKED_ENC_END:
     goto END_OF_LIBCURL_SEND_CHUNKED_ENC_END;
   }
 }
+#endif
 
 void do_ipv4_socket_forwarding(ThreadData *data, std::bitset<32> &forward_flags,
                                const PMA_HTTP::Request &req) {
@@ -2100,7 +2110,14 @@ void thread_handle_connection_fn(void *ud) {
                   std::format("{}:{}", data->addr_port_info.client_addr,
                               data->addr_port_info.local_port))) {
             if (data->args->flags.test(5)) {
+#ifndef COM_SEODISPARATE_DISABLE_LIBCURL
               do_curl_forwarding(data, req, forward_flags);
+#else
+              status = "HTTP/1.0 500 Internal Server Error";
+              body =
+                  "<html><p>500 Internal Server Error</p><p>libcurl "
+                  "disabled</p></html>";
+#endif
             } else {
               do_ipv4_socket_forwarding(data, forward_flags, req);
             }
@@ -2156,7 +2173,14 @@ void thread_handle_connection_fn(void *ud) {
                   std::format("{}:{}", data->addr_port_info.client_addr,
                               data->addr_port_info.local_port));
               if (data->args->flags.test(5)) {
+#ifndef COM_SEODISPARATE_DISABLE_LIBCURL
                 do_curl_forwarding(data, req, forward_flags);
+#else
+                status = "HTTP/1.0 500 Internal Server Error";
+                body =
+                    "<html><p>500 Internal Server Error</p><p>libcurl "
+                    "disabled</p></html>";
+#endif
               } else {
                 do_ipv4_socket_forwarding(data, forward_flags, req);
               }
@@ -2294,7 +2318,14 @@ void thread_handle_connection_fn(void *ud) {
                   std::format("{}:{}", data->addr_port_info.client_addr,
                               data->addr_port_info.local_port))) {
             if (data->args->flags.test(5)) {
+#ifndef COM_SEODISPARATE_DISABLE_LIBCURL
               do_curl_forwarding(data, req, forward_flags);
+#else
+              status = "HTTP/1.0 500 Internal Server Error";
+              body =
+                  "<html><p>500 Internal Server Error</p><p>libcurl "
+                  "disabled</p></html>";
+#endif
             } else {
               do_ipv4_socket_forwarding(data, forward_flags, req);
             }
@@ -2415,7 +2446,14 @@ void thread_handle_connection_fn(void *ud) {
                             data->addr_port_info.local_port));
 
             if (data->args->flags.test(5)) {
+#ifndef COM_SEODISPARATE_DISABLE_LIBCURL
               do_curl_forwarding(data, req, forward_flags);
+#else
+              status = "HTTP/1.0 500 Internal Server Error";
+              body =
+                  "<html><p>500 Internal Server Error</p><p>libcurl "
+                  "disabled</p></html>";
+#endif
             } else {
               do_ipv4_socket_forwarding(data, forward_flags, req);
             }
@@ -2685,10 +2723,12 @@ int main(int argc, char **argv) {
 #endif
   }
 
+#ifndef COM_SEODISPARATE_DISABLE_LIBCURL
   curl_global_init(CURL_GLOBAL_SSL);
 
   GenericCleanup<void *> generic_cleanup_curl(
       nullptr, [](void *) { curl_global_cleanup(); });
+#endif
 
   global_initialize_i_challenge();
   GenericCleanup<void *> generic_cleanup_i_challenge(
