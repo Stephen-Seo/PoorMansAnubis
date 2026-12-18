@@ -2,6 +2,12 @@
 
 ## Upcoming Changes
 
+`cxx_impl`: Support conditional compilation for `libcurl` support. By passing
+`-DDISABLE_LIBCURL=ON` to `cmake`, `libcurl` support can be disabled. This works
+for the regular CMakeLists.txt and the bundled CMakeLists.txt.
+
+ - `cmake -S cxx_impl -B /tmp/build -DDISABLE_LIBCURL=ON`
+
 ## Version 0.7.0
 
 `rust_impl/msql_ffi`: `cargo update`.
