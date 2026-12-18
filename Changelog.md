@@ -8,6 +8,8 @@ for the regular CMakeLists.txt and the bundled CMakeLists.txt.
 
  - `cmake -S cxx_impl -B /tmp/build -DDISABLE_LIBCURL=ON`
 
+`rust_impl`: `cargo update`.
+
 ## Version 0.7.0
 
 `rust_impl/msql_ffi`: `cargo update`.
