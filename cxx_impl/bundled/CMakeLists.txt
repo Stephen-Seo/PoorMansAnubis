@@ -482,17 +482,17 @@ target_link_libraries(PMA_LIB
     $<$<NOT:$<BOOL:${DISABLE_SQLITE}>>:sqlite3>
     blake3
     $<$<NOT:$<BOOL:${DISABLE_LIBCURL}>>:curl>
-    nghttp2
-    idn2
-    unistring
-    zstd
-    lzma
-    lz4
-    brotlidec
-    brotlicommon
-    z
-    ssl
-    crypto
+    $<$<NOT:$<BOOL:${DISABLE_LIBCURL}>>:nghttp2>
+    $<$<NOT:$<BOOL:${DISABLE_LIBCURL}>>:idn2>
+    $<$<NOT:$<BOOL:${DISABLE_LIBCURL}>>:unistring>
+    $<$<NOT:$<BOOL:${DISABLE_LIBCURL}>>:zstd>
+    $<$<NOT:$<BOOL:${DISABLE_LIBCURL}>>:lzma>
+    $<$<NOT:$<BOOL:${DISABLE_LIBCURL}>>:lz4>
+    $<$<NOT:$<BOOL:${DISABLE_LIBCURL}>>:brotlidec>
+    $<$<NOT:$<BOOL:${DISABLE_LIBCURL}>>:brotlicommon>
+    $<$<NOT:$<BOOL:${DISABLE_LIBCURL}>>:z>
+    $<$<NOT:$<BOOL:${DISABLE_LIBCURL}>>:ssl>
+    $<$<NOT:$<BOOL:${DISABLE_MSQL}>>:crypto>
 )
 target_compile_definitions(PMA_LIB PRIVATE
     $<$<BOOL:${DISABLE_SQLITE}>:COM_SEODISPARATE_DISABLE_SQLITE>
@@ -531,17 +531,17 @@ target_link_libraries(poor_mans_anubis_bundled
     $<$<NOT:$<BOOL:${DISABLE_SQLITE}>>:sqlite3>
     blake3
     $<$<NOT:$<BOOL:${DISABLE_LIBCURL}>>:curl>
-    nghttp2
-    idn2
-    unistring
-    zstd
-    lzma
-    lz4
-    brotlidec
-    brotlicommon
-    z
-    ssl
-    crypto
+    $<$<NOT:$<BOOL:${DISABLE_LIBCURL}>>:nghttp2>
+    $<$<NOT:$<BOOL:${DISABLE_LIBCURL}>>:idn2>
+    $<$<NOT:$<BOOL:${DISABLE_LIBCURL}>>:unistring>
+    $<$<NOT:$<BOOL:${DISABLE_LIBCURL}>>:zstd>
+    $<$<NOT:$<BOOL:${DISABLE_LIBCURL}>>:lzma>
+    $<$<NOT:$<BOOL:${DISABLE_LIBCURL}>>:lz4>
+    $<$<NOT:$<BOOL:${DISABLE_LIBCURL}>>:brotlidec>
+    $<$<NOT:$<BOOL:${DISABLE_LIBCURL}>>:brotlicommon>
+    $<$<NOT:$<BOOL:${DISABLE_LIBCURL}>>:z>
+    $<$<NOT:$<BOOL:${DISABLE_LIBCURL}>>:ssl>
+    $<$<NOT:$<BOOL:${DISABLE_MSQL}>>:crypto>
     PMA_Challenge
 )
 target_compile_definitions(poor_mans_anubis_bundled PRIVATE
@@ -562,7 +562,7 @@ target_link_libraries(unittest_bundled
     PMA_LIB
     $<$<NOT:$<BOOL:${DISABLE_SQLITE}>>:sqlite3>
     blake3
-    crypto
+    $<$<NOT:$<BOOL:${DISABLE_MSQL}>>:crypto>
     PMA_Challenge
 )
 
@@ -595,7 +595,7 @@ target_link_libraries(debug_serve_bundled
     PMA_LIB
     $<$<NOT:$<BOOL:${DISABLE_SQLITE}>>:sqlite3>
     blake3
-    crypto
+    $<$<NOT:$<BOOL:${DISABLE_MSQL}>>:crypto>
 )
 
 add_dependencies(debug_serve_bundled
@@ -627,7 +627,7 @@ target_link_libraries(debug_client_bundled
     PMA_LIB
     $<$<NOT:$<BOOL:${DISABLE_SQLITE}>>:sqlite3>
     blake3
-    crypto
+    $<$<NOT:$<BOOL:${DISABLE_MSQL}>>:crypto>
 )
 
 add_dependencies(debug_client_bundled
