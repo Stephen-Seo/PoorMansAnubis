@@ -520,7 +520,14 @@ if(NOT DISABLE_SQLITE)
         SQLITE3_HEADER
     )
 endif()
-if(NOT DISABLE_LIBCURL)
+if(DISABLE_LIBCURL)
+    add_dependencies(poor_mans_anubis_bundled
+        LIBOPENSSL_LIB
+        LIBZ_LIB
+        LIBBROTLI_LIB
+        LIBZSTD_LIB
+    )
+else()
     add_dependencies(poor_mans_anubis_bundled
         LIBCURL_LIB
     )
@@ -534,14 +541,14 @@ target_link_libraries(poor_mans_anubis_bundled
     $<$<NOT:$<BOOL:${DISABLE_LIBCURL}>>:nghttp2>
     $<$<NOT:$<BOOL:${DISABLE_LIBCURL}>>:idn2>
     $<$<NOT:$<BOOL:${DISABLE_LIBCURL}>>:unistring>
-    $<$<NOT:$<BOOL:${DISABLE_LIBCURL}>>:zstd>
+    zstd
     $<$<NOT:$<BOOL:${DISABLE_LIBCURL}>>:lzma>
     $<$<NOT:$<BOOL:${DISABLE_LIBCURL}>>:lz4>
-    $<$<NOT:$<BOOL:${DISABLE_LIBCURL}>>:brotlidec>
-    $<$<NOT:$<BOOL:${DISABLE_LIBCURL}>>:brotlicommon>
-    $<$<NOT:$<BOOL:${DISABLE_LIBCURL}>>:z>
-    $<$<NOT:$<BOOL:${DISABLE_LIBCURL}>>:ssl>
-    $<$<NOT:$<BOOL:${DISABLE_MSQL}>>:crypto>
+    brotlidec
+    brotlicommon
+    z
+    ssl
+    crypto
     PMA_Challenge
 )
 target_compile_definitions(poor_mans_anubis_bundled PRIVATE
