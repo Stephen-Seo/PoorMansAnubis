@@ -2,6 +2,8 @@
 
 ## Upcoming Changes
 
+## Version 0.8.0
+
 `cxx_impl`: Support conditional compilation for `libcurl` support. By passing
 `-DDISABLE_LIBCURL=ON` to `cmake`, `libcurl` support can be disabled. This works
 for the regular CMakeLists.txt and the bundled CMakeLists.txt.
