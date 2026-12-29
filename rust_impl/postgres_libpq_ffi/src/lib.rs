@@ -44,19 +44,38 @@ impl CStrPtrsWrapper {
             return Err("strings is empty!".into());
         }
 
+        // First ensure that every string slice can be converted to a CString.
+        let mut error: Option<String> = None;
+        let cstrings: Vec<Result<CString, String>> = strings
+            .iter()
+            .map(|s| {
+                CString::from_str(s)
+                    .map_err(|e| format!("Failed to convert str slice {} to CString: {}", s, e))
+            })
+            .inspect(|item| {
+                if let Err(e) = item {
+                    error = Some(e.clone())
+                }
+            })
+            .collect();
+
+        if let Some(e) = error {
+            return Err(e);
+        }
+
+        let cstrings: Vec<CString> = cstrings
+            .into_iter()
+            .map(|cstring| cstring.unwrap())
+            .collect();
+
+        // Create the pointer(s) now that the CStrings are ready.
         let ptr: *mut *mut c_char;
         unsafe {
             ptr = malloc(size_of::<*mut c_char>() * (strings.len() + 1)) as *mut *mut c_char;
             write_bytes(ptr, 0, strings.len() + 1);
         }
 
-        for (idx, str_slice) in strings.iter().enumerate() {
-            let cstring = CString::from_str(str_slice).map_err(|e| {
-                format!(
-                    "Failed to convert str slice {} to CString: {}",
-                    str_slice, e
-                )
-            })?;
+        for (idx, cstring) in cstrings.iter().enumerate() {
             unsafe {
                 let indexed_ptr: *mut *mut c_char = ptr.add(idx);
                 *indexed_ptr = malloc(cstring.count_bytes() + 1) as *mut c_char;
