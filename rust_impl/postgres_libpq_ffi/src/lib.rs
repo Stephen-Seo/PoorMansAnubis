@@ -26,6 +26,9 @@ mod ffi {
     #![allow(non_camel_case_types)]
     #![allow(non_snake_case)]
     #![allow(dead_code)]
+    #![allow(clippy::ptr_offset_with_cast)]
+    #![allow(clippy::manual_div_ceil)]
+    #![allow(clippy::upper_case_acronyms)]
 
     include!(concat!(env!("OUT_DIR"), "/libpq_bindings.rs"));
 }
@@ -36,7 +39,7 @@ pub struct CStrPtrsWrapper {
 }
 
 impl CStrPtrsWrapper {
-    pub fn strings_to_ptr(strings: &[&str]) -> Result<Self, String> {
+    pub fn from_strings(strings: &[&str]) -> Result<Self, String> {
         if strings.is_empty() {
             return Err("strings is empty!".into());
         }
@@ -67,7 +70,7 @@ impl CStrPtrsWrapper {
         })
     }
 
-    pub fn ptr(&self) -> *const *const c_char {
+    pub fn get_ptr(&self) -> *const *const c_char {
         self.ptr
     }
 }
@@ -100,9 +103,9 @@ mod tests {
         eprintln!("strings: {:?}", &strings);
         for idx in 0..3 {
             eprintln!("Iteration {}", idx);
-            let wrapper = CStrPtrsWrapper::strings_to_ptr(&strings)
+            let wrapper = CStrPtrsWrapper::from_strings(&strings)
                 .expect("Should be able to put strings into ptr");
-            let ptr = wrapper.ptr();
+            let ptr = wrapper.get_ptr();
             for idx2 in 0..strings.len() {
                 eprintln!("  Testing idx {}", idx2);
                 unsafe {
