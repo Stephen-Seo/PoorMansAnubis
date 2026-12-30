@@ -46,8 +46,9 @@ pub struct CStrPtrsWrapper {
     len: usize,
 }
 
-pub struct PGconnWrapper {
+pub struct PGconnWrapper<'a> {
     conn: *mut ffi::PGconn,
+    _marker: marker::PhantomData<&'a ffi::PGconn>,
 }
 
 impl<'a> PGresultWrapper<'a> {
@@ -254,7 +255,7 @@ impl Drop for CStrPtrsWrapper {
     }
 }
 
-impl<'a> PGconnWrapper {
+impl<'a> PGconnWrapper<'a> {
     pub fn new_socket(
         host: &str,
         dbname: &str,
@@ -283,7 +284,10 @@ impl<'a> PGconnWrapper {
                 host, status
             ))
         } else {
-            Ok(Self { conn })
+            Ok(Self {
+                conn,
+                _marker: Default::default(),
+            })
         }
     }
 
@@ -324,7 +328,10 @@ impl<'a> PGconnWrapper {
                 hostaddr, status
             ))
         } else {
-            Ok(Self { conn })
+            Ok(Self {
+                conn,
+                _marker: Default::default(),
+            })
         }
     }
 
@@ -376,7 +383,7 @@ impl<'a> PGconnWrapper {
     }
 }
 
-impl Drop for PGconnWrapper {
+impl<'a> Drop for PGconnWrapper<'a> {
     fn drop(&mut self) {
         unsafe {
             ffi::PQfinish(self.conn);
