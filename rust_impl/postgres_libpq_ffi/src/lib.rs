@@ -17,7 +17,6 @@
 use std::{
     alloc::{Allocator, Layout, System},
     ffi::{CStr, CString, c_char, c_int},
-    marker,
     ptr::{self, NonNull, copy},
     str::FromStr,
 };
@@ -34,9 +33,8 @@ mod ffi {
     include!(concat!(env!("OUT_DIR"), "/libpq_bindings.rs"));
 }
 
-pub struct PGresultWrapper<'a> {
+pub struct PGresultWrapper {
     result: *mut ffi::PGresult,
-    _marker: marker::PhantomData<&'a ffi::PGresult>,
 }
 
 pub struct CStrPtrsWrapper {
@@ -46,17 +44,13 @@ pub struct CStrPtrsWrapper {
     len: usize,
 }
 
-pub struct PGconnWrapper<'a> {
+pub struct PGconnWrapper {
     conn: *mut ffi::PGconn,
-    _marker: marker::PhantomData<&'a ffi::PGconn>,
 }
 
-impl<'a> PGresultWrapper<'a> {
+impl PGresultWrapper {
     fn new(result: *mut ffi::PGresult) -> Self {
-        Self {
-            result,
-            _marker: Default::default(),
-        }
+        Self { result }
     }
 
     pub fn status_is_good(&self) -> bool {
@@ -113,7 +107,7 @@ impl<'a> PGresultWrapper<'a> {
         unsafe { ffi::PQnfields(self.result) }
     }
 
-    pub fn get_value(&self, row: c_int, col: c_int) -> Result<&'a CStr, String> {
+    pub fn get_value(&self, row: c_int, col: c_int) -> Result<&CStr, String> {
         if self.result.is_null() {
             return Err("result is NULL".into());
         }
@@ -129,7 +123,7 @@ impl<'a> PGresultWrapper<'a> {
     }
 }
 
-impl<'a> Drop for PGresultWrapper<'a> {
+impl Drop for PGresultWrapper {
     fn drop(&mut self) {
         if !self.result.is_null() {
             unsafe {
@@ -255,7 +249,7 @@ impl Drop for CStrPtrsWrapper {
     }
 }
 
-impl<'a> PGconnWrapper<'a> {
+impl PGconnWrapper {
     pub fn new_socket(
         host: &str,
         dbname: &str,
@@ -284,10 +278,7 @@ impl<'a> PGconnWrapper<'a> {
                 host, status
             ))
         } else {
-            Ok(Self {
-                conn,
-                _marker: Default::default(),
-            })
+            Ok(Self { conn })
         }
     }
 
@@ -328,10 +319,7 @@ impl<'a> PGconnWrapper<'a> {
                 hostaddr, status
             ))
         } else {
-            Ok(Self {
-                conn,
-                _marker: Default::default(),
-            })
+            Ok(Self { conn })
         }
     }
 
@@ -339,7 +327,7 @@ impl<'a> PGconnWrapper<'a> {
         self.conn
     }
 
-    pub fn exec(&self, command: &str) -> Result<PGresultWrapper<'a>, String> {
+    pub fn exec(&self, command: &str) -> Result<PGresultWrapper, String> {
         let command_cstr = CString::from_str(command)
             .map_err(|e| format!("Failed to convert command {} to CString: {}", command, e))?;
 
@@ -354,7 +342,7 @@ impl<'a> PGconnWrapper<'a> {
         params_len: c_int,
         types: &[ffi::Oid],
         values: &[&str],
-    ) -> Result<PGresultWrapper<'a>, String> {
+    ) -> Result<PGresultWrapper, String> {
         let cstring_cmd: CString = CString::from_str(command)
             .map_err(|e| format!("Failed to convert command {} to CString: {}", command, e))?;
 
@@ -383,7 +371,7 @@ impl<'a> PGconnWrapper<'a> {
     }
 }
 
-impl<'a> Drop for PGconnWrapper<'a> {
+impl Drop for PGconnWrapper {
     fn drop(&mut self) {
         unsafe {
             ffi::PQfinish(self.conn);
