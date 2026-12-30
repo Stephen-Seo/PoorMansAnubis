@@ -16,8 +16,9 @@
 
 use std::{
     alloc::{Allocator, Layout, System},
-    ffi::{CString, c_char},
-    ptr::{NonNull, copy},
+    ffi::{CStr, CString, c_char, c_int},
+    marker,
+    ptr::{self, NonNull, copy},
     str::FromStr,
 };
 
@@ -33,6 +34,11 @@ mod ffi {
     include!(concat!(env!("OUT_DIR"), "/libpq_bindings.rs"));
 }
 
+pub struct PGresultWrapper<'a> {
+    result: *mut ffi::PGresult,
+    _marker: marker::PhantomData<&'a ffi::PGresult>,
+}
+
 pub struct CStrPtrsWrapper {
     ptr: *const *const c_char,
     ptr_layout: Layout,
@@ -42,6 +48,94 @@ pub struct CStrPtrsWrapper {
 
 pub struct PGconnWrapper {
     conn: *mut ffi::PGconn,
+}
+
+impl<'a> PGresultWrapper<'a> {
+    fn new(result: *mut ffi::PGresult) -> Self {
+        Self {
+            result,
+            _marker: Default::default(),
+        }
+    }
+
+    pub fn status_is_good(&self) -> bool {
+        if self.result.is_null() {
+            return false;
+        }
+
+        !matches!(
+            unsafe { ffi::PQresultStatus(self.result) },
+            ffi::ExecStatusType_PGRES_EMPTY_QUERY
+                | ffi::ExecStatusType_PGRES_BAD_RESPONSE
+                | ffi::ExecStatusType_PGRES_NONFATAL_ERROR
+                | ffi::ExecStatusType_PGRES_FATAL_ERROR
+                | ffi::ExecStatusType_PGRES_PIPELINE_ABORTED
+        )
+    }
+
+    pub fn status_str(&self) -> &'static str {
+        if self.result.is_null() {
+            return "result is NULL";
+        }
+
+        match unsafe { ffi::PQresultStatus(self.result) } {
+            ffi::ExecStatusType_PGRES_EMPTY_QUERY => "empty query",
+            ffi::ExecStatusType_PGRES_COMMAND_OK => "command ok",
+            ffi::ExecStatusType_PGRES_TUPLES_OK => "tuples ok",
+            ffi::ExecStatusType_PGRES_COPY_OUT => "copy out",
+            ffi::ExecStatusType_PGRES_COPY_IN => "copy in",
+            ffi::ExecStatusType_PGRES_BAD_RESPONSE => "bad response",
+            ffi::ExecStatusType_PGRES_NONFATAL_ERROR => "non-fatal error",
+            ffi::ExecStatusType_PGRES_FATAL_ERROR => "fatal error",
+            ffi::ExecStatusType_PGRES_COPY_BOTH => "copy both",
+            ffi::ExecStatusType_PGRES_SINGLE_TUPLE => "single tuple",
+            ffi::ExecStatusType_PGRES_TUPLES_CHUNK => "tuples chunk",
+            ffi::ExecStatusType_PGRES_PIPELINE_SYNC => "pipeline sync",
+            ffi::ExecStatusType_PGRES_PIPELINE_ABORTED => "pipeline aborted",
+            _ => "unknown status",
+        }
+    }
+
+    pub fn number_of_tuples(&self) -> c_int {
+        if self.result.is_null() {
+            return 0;
+        }
+
+        unsafe { ffi::PQntuples(self.result) }
+    }
+
+    pub fn number_of_fields(&self) -> c_int {
+        if self.result.is_null() {
+            return 0;
+        }
+
+        unsafe { ffi::PQnfields(self.result) }
+    }
+
+    pub fn get_value(&self, row: c_int, col: c_int) -> Result<&'a CStr, String> {
+        if self.result.is_null() {
+            return Err("result is NULL".into());
+        }
+
+        unsafe {
+            let raw_parts: *mut c_char = ffi::PQgetvalue(self.result, row, col);
+            if raw_parts.is_null() {
+                return Err(format!("item at {}, {} is NULL", row, col));
+            }
+
+            Ok(CStr::from_ptr(raw_parts))
+        }
+    }
+}
+
+impl<'a> Drop for PGresultWrapper<'a> {
+    fn drop(&mut self) {
+        if !self.result.is_null() {
+            unsafe {
+                ffi::PQclear(self.result);
+            }
+        }
+    }
 }
 
 impl CStrPtrsWrapper {
@@ -160,7 +254,7 @@ impl Drop for CStrPtrsWrapper {
     }
 }
 
-impl PGconnWrapper {
+impl<'a> PGconnWrapper {
     pub fn new_socket(
         host: &str,
         dbname: &str,
@@ -237,6 +331,49 @@ impl PGconnWrapper {
     pub fn get_ptr(&self) -> *mut ffi::PGconn {
         self.conn
     }
+
+    pub fn exec(&self, command: &str) -> Result<PGresultWrapper<'a>, String> {
+        let command_cstr = CString::from_str(command)
+            .map_err(|e| format!("Failed to convert command {} to CString: {}", command, e))?;
+
+        let result = unsafe { ffi::PQexec(self.conn, command_cstr.as_ptr()) };
+
+        Ok(PGresultWrapper::new(result))
+    }
+
+    pub fn exec_params(
+        &self,
+        command: &str,
+        params_len: c_int,
+        types: &[ffi::Oid],
+        values: &[&str],
+    ) -> Result<PGresultWrapper<'a>, String> {
+        let cstring_cmd: CString = CString::from_str(command)
+            .map_err(|e| format!("Failed to convert command {} to CString: {}", command, e))?;
+
+        let types_ptr: *const ffi::Oid = if types.is_empty() {
+            ptr::null()
+        } else {
+            types.as_ptr()
+        };
+
+        let values = CStrPtrsWrapper::from_strings(values)?;
+
+        let result: *mut ffi::PGresult = unsafe {
+            ffi::PQexecParams(
+                self.conn,
+                cstring_cmd.as_ptr(),
+                params_len,
+                types_ptr,
+                values.get_ptr(),
+                ptr::null(),
+                ptr::null(),
+                0,
+            )
+        };
+
+        Ok(PGresultWrapper::new(result))
+    }
 }
 
 impl Drop for PGconnWrapper {
@@ -288,6 +425,45 @@ mod tests {
     //    {
     //        let conn = PGconnWrapper::new_tcp("127.0.0.1", 5432, "pma", false, "pma", "pma");
     //        assert!(conn.is_ok());
+    //    }
+    //}
+
+    //#[test]
+    //fn test_pq_exec() {
+    //    let conn = PGconnWrapper::new_socket("localhost", "pma", false, "pma", "pma");
+
+    //    assert!(conn.is_ok());
+    //    let conn = conn.unwrap();
+
+    //    let ret =
+    //        conn.exec("CREATE TABLE IF NOT EXISTS pma.test_table ( first serial, second text );");
+    //    assert!(ret.is_ok());
+    //    let ret = ret.unwrap();
+
+    //    assert!(ret.status_is_good());
+
+    //    let ret = conn.exec_params(
+    //        "INSERT INTO pma.test_table (second) VALUES ($1::text);",
+    //        1,
+    //        &[],
+    //        &["the test input"],
+    //    );
+    //    assert!(ret.is_ok());
+    //    let ret = ret.unwrap();
+
+    //    assert!(ret.status_is_good());
+
+    //    let ret = conn.exec("SELECT first, second FROM pma.test_table");
+    //    assert!(ret.is_ok());
+    //    let ret = ret.unwrap();
+
+    //    assert!(ret.status_is_good());
+
+    //    let tuple_count = ret.number_of_tuples();
+    //    for idx in 0..tuple_count {
+    //        let value0 = ret.get_value(idx, 0);
+    //        let value1 = ret.get_value(idx, 1);
+    //        println!("Values at row {}: {:?}, {:?}", idx, value0, value1);
     //    }
     //}
 }
