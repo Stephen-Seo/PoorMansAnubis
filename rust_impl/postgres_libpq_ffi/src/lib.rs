@@ -40,6 +40,10 @@ pub struct CStrPtrsWrapper {
     len: usize,
 }
 
+pub struct PGconnWrapper {
+    conn: *mut ffi::PGconn,
+}
+
 impl CStrPtrsWrapper {
     pub fn from_strings(strings: &[&str]) -> Result<Self, String> {
         if strings.is_empty() {
@@ -156,6 +160,93 @@ impl Drop for CStrPtrsWrapper {
     }
 }
 
+impl PGconnWrapper {
+    pub fn new_socket(
+        host: &str,
+        dbname: &str,
+        expand_dbname: bool,
+        user: &str,
+        password: &str,
+    ) -> Result<Self, String> {
+        let keywords: Vec<&str> = vec!["host", "dbname", "user", "password", "connect_timeout"];
+        let keywords = CStrPtrsWrapper::from_strings(&keywords)?;
+        let values: Vec<&str> = vec![host, dbname, user, password, "5"];
+        let values = CStrPtrsWrapper::from_strings(&values)?;
+
+        let conn: *mut ffi::PGconn = unsafe {
+            ffi::PQconnectdbParams(
+                keywords.get_ptr(),
+                values.get_ptr(),
+                if expand_dbname { 1 } else { 0 },
+            )
+        };
+
+        let status: ffi::ConnStatusType = unsafe { ffi::PQstatus(conn) };
+
+        if status != ffi::ConnStatusType_CONNECTION_OK {
+            Err(format!(
+                "Failed to connect to host {}, status value: {}",
+                host, status
+            ))
+        } else {
+            Ok(Self { conn })
+        }
+    }
+
+    pub fn new_tcp(
+        hostaddr: &str,
+        port: u16,
+        dbname: &str,
+        expand_dbname: bool,
+        user: &str,
+        password: &str,
+    ) -> Result<Self, String> {
+        let keywords: Vec<&str> = vec![
+            "hostaddr",
+            "port",
+            "dbname",
+            "user",
+            "password",
+            "connect_timeout",
+        ];
+        let keywords = CStrPtrsWrapper::from_strings(&keywords)?;
+        let port_string = port.to_string();
+        let values: Vec<&str> = vec![hostaddr, &port_string, dbname, user, password, "5"];
+        let values = CStrPtrsWrapper::from_strings(&values)?;
+
+        let conn: *mut ffi::PGconn = unsafe {
+            ffi::PQconnectdbParams(
+                keywords.get_ptr(),
+                values.get_ptr(),
+                if expand_dbname { 1 } else { 0 },
+            )
+        };
+
+        let status: ffi::ConnStatusType = unsafe { ffi::PQstatus(conn) };
+
+        if status != ffi::ConnStatusType_CONNECTION_OK {
+            Err(format!(
+                "Failed to connect to host {}, status value: {}",
+                hostaddr, status
+            ))
+        } else {
+            Ok(Self { conn })
+        }
+    }
+
+    pub fn get_ptr(&self) -> *mut ffi::PGconn {
+        self.conn
+    }
+}
+
+impl Drop for PGconnWrapper {
+    fn drop(&mut self) {
+        unsafe {
+            ffi::PQfinish(self.conn);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -187,4 +278,16 @@ mod tests {
             }
         }
     }
+
+    //#[test]
+    //fn test_pq_conn() {
+    //    {
+    //        let conn = PGconnWrapper::new_socket("localhost", "pma", false, "pma", "pma");
+    //        assert!(conn.is_ok());
+    //    }
+    //    {
+    //        let conn = PGconnWrapper::new_tcp("127.0.0.1", 5432, "pma", false, "pma", "pma");
+    //        assert!(conn.is_ok());
+    //    }
+    //}
 }
