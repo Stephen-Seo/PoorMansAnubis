@@ -14,10 +14,10 @@
 // OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 // PERFORMANCE OF THIS SOFTWARE.
 
-use libc::{free, malloc};
 use std::{
-    ffi::{CString, c_char, c_void},
-    ptr::{copy, write_bytes},
+    alloc::{Allocator, Layout, System},
+    ffi::{CString, c_char},
+    ptr::{NonNull, copy},
     str::FromStr,
 };
 
@@ -35,6 +35,8 @@ mod ffi {
 
 pub struct CStrPtrsWrapper {
     ptr: *const *const c_char,
+    ptr_layout: Layout,
+    layouts: Vec<Layout>,
     len: usize,
 }
 
@@ -69,22 +71,61 @@ impl CStrPtrsWrapper {
             .collect();
 
         // Create the pointer(s) now that the CStrings are ready.
-        let ptr: *mut *mut c_char;
-        unsafe {
-            ptr = malloc(size_of::<*mut c_char>() * (strings.len() + 1)) as *mut *mut c_char;
-            write_bytes(ptr, 0, strings.len() + 1);
-        }
+        let ptr_layout: Layout = Layout::array::<*mut c_char>(strings.len() + 1)
+            .map_err(|e| format!("Failed to create layout for allocating memory: {}", e))?;
+        let ptr: *mut *mut c_char = System
+            .allocate_zeroed(ptr_layout)
+            .map_err(|e| format!("Failed to allocate memory: {}", e))?
+            .as_ptr() as *mut *mut c_char;
+
+        let mut layouts: Vec<Layout> = Vec::with_capacity(strings.len());
 
         for (idx, cstring) in cstrings.iter().enumerate() {
             unsafe {
                 let indexed_ptr: *mut *mut c_char = ptr.add(idx);
-                *indexed_ptr = malloc(cstring.count_bytes() + 1) as *mut c_char;
+                let layout = Layout::array::<u8>(cstring.count_bytes() + 1)
+                    .map_err(|e| format!("Failed to create layout for allocating memory: {}", e));
+                if let Err(e) = layout {
+                    for rev_idx in (0..idx).rev() {
+                        let rev_indexed_ptr: *mut *mut c_char = ptr.add(rev_idx);
+                        System.deallocate(
+                            NonNull::from_mut(&mut *(*rev_indexed_ptr as *mut u8) as &mut u8),
+                            layouts[rev_idx],
+                        );
+                    }
+                    System.deallocate(
+                        NonNull::from_mut(&mut *(*ptr as *mut u8) as &mut u8),
+                        ptr_layout,
+                    );
+                    return Err(e);
+                }
+                let layout = layout.unwrap();
+                let allocated_ptr = System.allocate_zeroed(layout);
+                if let Err(e) = allocated_ptr {
+                    for rev_idx in (0..idx).rev() {
+                        let rev_indexed_ptr: *mut *mut c_char = ptr.add(rev_idx);
+                        System.deallocate(
+                            NonNull::from_mut(&mut *(*rev_indexed_ptr as *mut u8) as &mut u8),
+                            layouts[rev_idx],
+                        );
+                    }
+                    System.deallocate(
+                        NonNull::from_mut(&mut *(*ptr as *mut u8) as &mut u8),
+                        ptr_layout,
+                    );
+                    return Err(format!("Failed to allocate cstring: {}", e));
+                }
+                let allocated_ptr: *mut c_char = allocated_ptr.unwrap().as_ptr() as *mut c_char;
+                *indexed_ptr = allocated_ptr;
+                layouts.push(layout);
                 copy(cstring.as_ptr(), *indexed_ptr, cstring.count_bytes() + 1);
             }
         }
 
         Ok(CStrPtrsWrapper {
             ptr: ptr as *const *const c_char,
+            ptr_layout,
+            layouts,
             len: strings.len(),
         })
     }
@@ -99,14 +140,18 @@ impl Drop for CStrPtrsWrapper {
         for idx in 0..self.len {
             unsafe {
                 let indexed_ptr: *const *const c_char = self.ptr.add(idx);
-                if !indexed_ptr.is_null() {
-                    free(*indexed_ptr as *mut c_void);
-                }
+                System.deallocate(
+                    NonNull::from_ref(&*((*indexed_ptr) as *const u8)),
+                    self.layouts[idx],
+                );
             }
         }
 
         unsafe {
-            free(self.ptr as *mut c_void);
+            System.deallocate(
+                NonNull::from_ref(&*(self.ptr as *const u8)),
+                self.ptr_layout,
+            );
         }
     }
 }
