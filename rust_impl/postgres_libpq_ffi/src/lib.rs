@@ -421,10 +421,16 @@ mod tests {
     //fn test_pq_conn() {
     //    {
     //        let conn = PGconnWrapper::new_socket("localhost", "pma", false, "pma", "pma");
+    //        if let Err(e) = &conn {
+    //            eprintln!("{}", e);
+    //        }
     //        assert!(conn.is_ok());
     //    }
     //    {
     //        let conn = PGconnWrapper::new_tcp("127.0.0.1", 5432, "pma", false, "pma", "pma");
+    //        if let Err(e) = &conn {
+    //            eprintln!("{}", e);
+    //        }
     //        assert!(conn.is_ok());
     //    }
     //}
@@ -433,6 +439,9 @@ mod tests {
     //fn test_pq_exec() {
     //    let conn = PGconnWrapper::new_socket("localhost", "pma", false, "pma", "pma");
 
+    //    if let Err(e) = &conn {
+    //        eprintln!("{}", e);
+    //    }
     //    assert!(conn.is_ok());
     //    let conn = conn.unwrap();
 
