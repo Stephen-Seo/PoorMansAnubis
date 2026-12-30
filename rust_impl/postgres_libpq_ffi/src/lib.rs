@@ -273,6 +273,9 @@ impl PGconnWrapper {
         let status: ffi::ConnStatusType = unsafe { ffi::PQstatus(conn) };
 
         if status != ffi::ConnStatusType_CONNECTION_OK {
+            unsafe {
+                ffi::PQfinish(conn);
+            }
             Err(format!(
                 "Failed to connect to host {}, status value: {}",
                 host, status
@@ -314,6 +317,9 @@ impl PGconnWrapper {
         let status: ffi::ConnStatusType = unsafe { ffi::PQstatus(conn) };
 
         if status != ffi::ConnStatusType_CONNECTION_OK {
+            unsafe {
+                ffi::PQfinish(conn);
+            }
             Err(format!(
                 "Failed to connect to host {}, status value: {}",
                 hostaddr, status
