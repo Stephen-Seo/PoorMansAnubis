@@ -345,28 +345,38 @@ impl PGconnWrapper {
     pub fn exec_params(
         &self,
         command: &str,
-        params_len: c_int,
         types: &[ffi::Oid],
         values: &[&str],
     ) -> Result<PGresultWrapper, String> {
+        if values.len() > c_int::MAX as usize {
+            return Err(format!("values length of {} is too large!", values.len()));
+        }
+
         let cstring_cmd: CString = CString::from_str(command)
             .map_err(|e| format!("Failed to convert command {} to CString: {}", command, e))?;
 
         let types_ptr: *const ffi::Oid = if types.is_empty() {
             ptr::null()
         } else {
+            if types.len() != values.len() {
+                return Err(format!(
+                    "types len is {}, but values len is {}; They must have same length or types must be empty!",
+                    types.len(),
+                    values.len()
+                ));
+            }
             types.as_ptr()
         };
 
-        let values = CStrPtrsWrapper::from_strings(values)?;
+        let values_wrapper = CStrPtrsWrapper::from_strings(values)?;
 
         let result: *mut ffi::PGresult = unsafe {
             ffi::PQexecParams(
                 self.conn,
                 cstring_cmd.as_ptr(),
-                params_len,
+                values.len() as c_int,
                 types_ptr,
-                values.get_ptr(),
+                values_wrapper.get_ptr(),
                 ptr::null(),
                 ptr::null(),
                 0,
@@ -454,7 +464,6 @@ mod tests {
 
     //    let ret = conn.exec_params(
     //        "INSERT INTO pma.test_table (second) VALUES ($1::text);",
-    //        1,
     //        &[],
     //        &["the test input"],
     //    );
